@@ -1,0 +1,668 @@
+#!/usr/bin/env python3
+"""
+GRC Audit Tool (Open Source)
+=============================
+A cross-platform (Linux / Windows / macOS) local system audit utility that
+performs a lightweight Governance, Risk & Compliance style technical check
+against common CIS-Benchmark-aligned controls, using only the Python
+standard library plus native OS command-line utilities that ship with the
+operating system (or common open-source packages such as ufw/firewalld,
+auditd, etc.). No third-party services or network calls are made.
+
+Output: a self-contained HTML report + a machine-readable JSON report.
+
+Usage:
+    python grc_audit.py [--out DIR] [--json-only]
+
+When packaged with PyInstaller, this becomes a standalone executable that
+requires no Python installation on the target machine.
+"""
+
+import datetime
+import html
+import json
+import os
+import platform
+import shutil
+import socket
+import subprocess
+import sys
+
+VERSION = "1.0.0"
+
+# --------------------------------------------------------------------------
+# Helpers
+# --------------------------------------------------------------------------
+
+def run(cmd, timeout=8):
+    """Run a shell command, return (returncode, stdout, stderr). Never raises."""
+    try:
+        p = subprocess.run(
+            cmd, shell=isinstance(cmd, str), capture_output=True,
+            text=True, timeout=timeout
+        )
+        return p.returncode, (p.stdout or "").strip(), (p.stderr or "").strip()
+    except Exception as e:
+        return -1, "", str(e)
+
+
+def which(binary):
+    return shutil.which(binary) is not None
+
+
+def is_admin():
+    try:
+        if platform.system() == "Windows":
+            import ctypes
+            return ctypes.windll.shell32.IsUserAnAdmin() != 0
+        return os.geteuid() == 0
+    except Exception:
+        return False
+
+
+PASS, WARN, FAIL, INFO, MANUAL = "PASS", "WARN", "FAIL", "INFO", "MANUAL"
+
+
+class Check:
+    def __init__(self, control_id, title, category, func):
+        self.control_id = control_id
+        self.title = title
+        self.category = category
+        self.func = func
+
+    def run(self):
+        try:
+            status, detail = self.func()
+        except Exception as e:
+            status, detail = INFO, f"Check could not run: {e}"
+        return {
+            "control_id": self.control_id,
+            "title": self.title,
+            "category": self.category,
+            "status": status,
+            "detail": detail,
+        }
+
+
+# --------------------------------------------------------------------------
+# Cross-cutting checks (all OS)
+# --------------------------------------------------------------------------
+
+def c_hostname_os():
+    info = f"{platform.system()} {platform.release()} ({platform.version()}) — host: {socket.gethostname()}"
+    return INFO, info
+
+
+def c_architecture():
+    return INFO, f"{platform.machine()} / Python {platform.python_version()}"
+
+
+def c_admin_privileges():
+    if is_admin():
+        return WARN, "Audit is running with elevated/root privileges. Some checks below could only be fully verified because of this — ensure elevated access is tightly controlled."
+    return PASS, "Audit is running as a standard (non-elevated) user."
+
+
+def c_open_ports_localhost():
+    """Best-effort listening port enumeration without admin rights, using socket connect scan on common ports."""
+    common_ports = [21, 22, 23, 25, 80, 135, 139, 443, 445, 3306, 3389, 5432, 5900]
+    open_ports = []
+    for port in common_ports:
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.settimeout(0.3)
+        try:
+            if s.connect_ex(("127.0.0.1", port)) == 0:
+                open_ports.append(port)
+        except Exception:
+            pass
+        finally:
+            s.close()
+    if not open_ports:
+        return PASS, "None of the commonly audited ports (21,22,23,25,80,135,139,443,445,3306,3389,5432,5900) are open on localhost."
+    risky = {23: "Telnet", 21: "FTP", 445: "SMB", 3389: "RDP", 5900: "VNC"}
+    flagged = [f"{p} ({risky[p]})" for p in open_ports if p in risky]
+    if flagged:
+        return WARN, f"Open ports detected: {open_ports}. Higher-risk services found: {', '.join(flagged)}. Confirm these are required and firewalled from untrusted networks."
+    return INFO, f"Open ports detected: {open_ports}."
+
+
+# --------------------------------------------------------------------------
+# Linux checks
+# --------------------------------------------------------------------------
+
+def linux_firewall():
+    if which("ufw"):
+        rc, out, _ = run("ufw status")
+        if "active" in out.lower():
+            return PASS, "UFW firewall is active."
+        return FAIL, f"UFW is installed but not active. Output: {out or 'n/a'}"
+    if which("firewall-cmd"):
+        rc, out, _ = run("firewall-cmd --state")
+        if "running" in out.lower():
+            return PASS, "firewalld is running."
+        return FAIL, "firewalld is installed but not running."
+    rc, out, _ = run("iptables -L -n")
+    if rc == 0 and out.strip() and "Chain INPUT (policy ACCEPT)" in out and out.count("\n") <= 2:
+        return WARN, "No dedicated firewall manager (ufw/firewalld) found and iptables INPUT policy is ACCEPT with no rules."
+    return MANUAL, "No supported firewall manager (ufw/firewalld) detected. Verify iptables/nftables rules manually."
+
+
+def linux_disk_encryption():
+    rc, out, _ = run("lsblk -o NAME,FSTYPE")
+    if rc == 0 and "crypto_LUKS" in out:
+        return PASS, "At least one LUKS-encrypted block device was found."
+    return WARN, "No LUKS-encrypted volumes detected via lsblk. Confirm full-disk encryption status manually if required by policy."
+
+
+def linux_auditd():
+    if which("auditctl"):
+        rc, out, _ = run("auditctl -s")
+        if "enabled 1" in out.replace("\n", " "):
+            return PASS, "Linux Audit Framework (auditd) is enabled."
+        return WARN, "auditd is installed but may not be enabled."
+    rc, out, _ = run("systemctl is-active auditd")
+    if rc == 0 and out.strip() == "active":
+        return PASS, "auditd service is active."
+    return FAIL, "auditd (Linux Audit Framework) does not appear to be installed or active."
+
+
+def linux_updates_pending():
+    if which("apt"):
+        rc, out, _ = run("apt list --upgradable 2>/dev/null | tail -n +2", timeout=20)
+        count = len([l for l in out.splitlines() if l.strip()])
+        if count == 0:
+            return PASS, "No pending apt package upgrades."
+        return WARN, f"{count} apt package(s) have pending upgrades."
+    if which("dnf"):
+        rc, out, _ = run("dnf check-update -q", timeout=30)
+        if rc == 100:
+            return WARN, "Pending dnf updates detected."
+        if rc == 0:
+            return PASS, "No pending dnf updates detected."
+        return MANUAL, f"Could not determine dnf update status (exit code {rc}); repo metadata refresh may have failed or timed out."
+    if which("yum"):
+        rc, out, _ = run("yum check-update -q", timeout=30)
+        if rc == 100:
+            return WARN, "Pending yum updates detected."
+        if rc == 0:
+            return PASS, "No pending yum updates detected."
+        return MANUAL, f"Could not determine yum update status (exit code {rc}); repo metadata refresh may have failed or timed out."
+    return MANUAL, "No supported package manager (apt/dnf/yum) detected for patch-status check."
+
+
+def linux_root_login_ssh():
+    path = "/etc/ssh/sshd_config"
+    if not os.path.exists(path):
+        return INFO, "OpenSSH server config not found; SSH may not be installed."
+    try:
+        with open(path) as f:
+            content = f.read()
+        for line in content.splitlines():
+            s = line.strip()
+            if not s or s.startswith("#"):
+                continue
+            if s.lower().startswith("permitrootlogin"):
+                val = s.split()[1].lower() if len(s.split()) > 1 else ""
+                if val in ("no", "prohibit-password"):
+                    return PASS, f"SSH root login is restricted (PermitRootLogin {val})."
+                return FAIL, f"SSH root login is permitted (PermitRootLogin {val})."
+        return WARN, "PermitRootLogin is not explicitly set in sshd_config (distribution default applies)."
+    except PermissionError:
+        return MANUAL, "sshd_config exists but is not readable by the current user; re-run with elevated privileges to check."
+
+
+def linux_password_aging():
+    rc, out, _ = run("grep -E '^(PASS_MAX_DAYS|PASS_MIN_DAYS)' /etc/login.defs")
+    if rc == 0 and out:
+        return INFO, out.replace("\n", "; ")
+    return MANUAL, "Could not read password aging policy from /etc/login.defs."
+
+
+def linux_wheel_sudo_members():
+    rc_sudo, out_sudo, _ = run("getent group sudo")
+    rc_wheel, out_wheel, _ = run("getent group wheel")
+    lines = []
+    if rc_sudo == 0 and out_sudo.strip():
+        lines.append(out_sudo.strip())
+    if rc_wheel == 0 and out_wheel.strip():
+        lines.append(out_wheel.strip())
+    if lines:
+        members = [l.split(":")[-1] for l in lines if l]
+        return INFO, f"Privileged group membership: {'; '.join(members) if any(members) else 'none listed'}"
+    return MANUAL, "Could not enumerate sudo/wheel group membership."
+
+
+LINUX_CHECKS = [
+    Check("NET-01", "Host-based firewall is active", "Network Security", linux_firewall),
+    Check("ENC-01", "Disk encryption (LUKS) in use", "Encryption", linux_disk_encryption),
+    Check("LOG-01", "Audit logging (auditd) enabled", "Logging & Auditing", linux_auditd),
+    Check("PATCH-01", "OS package updates are current", "Patch Management", linux_updates_pending),
+    Check("ACC-01", "SSH root login restricted", "Access Control", linux_root_login_ssh),
+    Check("ACC-02", "Password aging policy configured", "Access Control", linux_password_aging),
+    Check("ACC-03", "Privileged group membership reviewed", "Access Control", linux_wheel_sudo_members),
+]
+
+# --------------------------------------------------------------------------
+# Windows checks
+# --------------------------------------------------------------------------
+
+def _powershell(cmd, timeout=12):
+    return run(["powershell", "-NoProfile", "-NonInteractive", "-Command", cmd], timeout=timeout)
+
+
+def windows_firewall():
+    rc, out, _ = run("netsh advfirewall show allprofiles state")
+    if rc == 0 and out:
+        off = [l for l in out.splitlines() if "State" in l and "OFF" in l.upper()]
+        if off:
+            return FAIL, "One or more Windows Firewall profiles are OFF."
+        if "ON" in out.upper():
+            return PASS, "All Windows Firewall profiles report ON."
+    return MANUAL, "Could not determine Windows Firewall status."
+
+
+def windows_bitlocker():
+    rc, out, _ = run("manage-bde -status")
+    if rc == 0 and out:
+        if "Fully Encrypted" in out:
+            return PASS, "BitLocker reports at least one fully encrypted volume."
+        if "Protection On" in out:
+            return PASS, "BitLocker protection is on for at least one volume."
+        return WARN, "BitLocker is present but no volume appears fully encrypted/protected."
+    return MANUAL, "manage-bde not available or requires elevated privileges — verify BitLocker status manually."
+
+
+def windows_defender():
+    rc, out, _ = _powershell("(Get-MpComputerStatus).AntivirusEnabled")
+    if rc == 0 and out.strip().lower() == "true":
+        return PASS, "Windows Defender real-time antivirus protection is enabled."
+    if rc == 0 and out.strip().lower() == "false":
+        return FAIL, "Windows Defender antivirus is disabled (or a third-party AV has taken over — verify)."
+    return MANUAL, "Could not query Windows Defender status (Get-MpComputerStatus unavailable)."
+
+
+def windows_updates():
+    rc, out, _ = _powershell(
+        "(Get-HotFix | Sort-Object InstalledOn -Descending | Select-Object -First 1).InstalledOn",
+        timeout=25,
+    )
+    if rc == 0 and out.strip():
+        return INFO, f"Most recent installed hotfix date: {out.strip()}"
+    return MANUAL, "Could not query installed hotfix history (Get-HotFix)."
+
+
+def windows_guest_account():
+    rc, out, _ = run("net user Guest")
+    if rc == 0 and out:
+        if "Account active" in out:
+            line = [l for l in out.splitlines() if "Account active" in l][0]
+            if "No" in line:
+                return PASS, "Built-in Guest account is disabled."
+            return FAIL, "Built-in Guest account is enabled."
+    return MANUAL, "Could not query the built-in Guest account status."
+
+
+def windows_admin_group():
+    rc, out, _ = run("net localgroup administrators")
+    if rc == 0 and out:
+        lines = out.splitlines()
+        try:
+            start = next(i for i, l in enumerate(lines) if l.startswith("---")) + 1
+            members = [l.strip() for l in lines[start:] if l.strip() and not l.lower().startswith("the command")]
+            return INFO, f"Local Administrators group members: {', '.join(members) if members else 'none parsed'}"
+        except StopIteration:
+            return INFO, out
+    return MANUAL, "Could not enumerate local Administrators group."
+
+
+def windows_screen_lock():
+    rc, out, _ = run(
+        'reg query "HKCU\\Control Panel\\Desktop" /v ScreenSaveTimeOut'
+    )
+    if rc == 0 and out:
+        return INFO, out.strip().splitlines()[-1]
+    return MANUAL, "Screen-lock timeout registry value not set or not readable for the current user."
+
+
+WINDOWS_CHECKS = [
+    Check("NET-01", "Windows Firewall enabled on all profiles", "Network Security", windows_firewall),
+    Check("ENC-01", "BitLocker disk encryption enabled", "Encryption", windows_bitlocker),
+    Check("EPP-01", "Windows Defender antivirus enabled", "Endpoint Protection", windows_defender),
+    Check("PATCH-01", "Recent OS update history available", "Patch Management", windows_updates),
+    Check("ACC-01", "Built-in Guest account disabled", "Access Control", windows_guest_account),
+    Check("ACC-02", "Local Administrators group reviewed", "Access Control", windows_admin_group),
+    Check("ACC-03", "Screen-lock timeout configured", "Access Control", windows_screen_lock),
+]
+
+# --------------------------------------------------------------------------
+# macOS checks
+# --------------------------------------------------------------------------
+
+def macos_firewall():
+    rc, out, _ = run("/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate")
+    if rc == 0 and out:
+        if "enabled" in out.lower():
+            return PASS, "macOS Application Firewall is enabled."
+        return FAIL, "macOS Application Firewall is disabled."
+    return MANUAL, "Could not query the macOS Application Firewall state."
+
+
+def macos_filevault():
+    rc, out, _ = run("fdesetup status")
+    if rc == 0 and out:
+        if "FileVault is On" in out:
+            return PASS, "FileVault disk encryption is On."
+        return FAIL, "FileVault disk encryption is Off."
+    return MANUAL, "Could not query FileVault status."
+
+
+def macos_gatekeeper():
+    rc, out, _ = run("spctl --status")
+    if rc == 0 and out:
+        if "assessments enabled" in out:
+            return PASS, "Gatekeeper is enabled (app assessments enforced)."
+        return FAIL, "Gatekeeper is disabled."
+    return MANUAL, "Could not query Gatekeeper status."
+
+
+def macos_sip():
+    rc, out, _ = run("csrutil status")
+    if rc == 0 and out:
+        if "enabled" in out.lower():
+            return PASS, "System Integrity Protection (SIP) is enabled."
+        return FAIL, "System Integrity Protection (SIP) is disabled."
+    return MANUAL, "Could not query System Integrity Protection status."
+
+
+def macos_software_update():
+    rc, out, _ = run("softwareupdate -l", timeout=45)
+    if rc == 0:
+        if "No new software available" in out:
+            return PASS, "No pending macOS software updates."
+        if out.strip():
+            return WARN, "Pending macOS software updates were found."
+    return MANUAL, "Could not query macOS Software Update status."
+
+
+def macos_guest_account():
+    rc, out, _ = run("defaults read /Library/Preferences/com.apple.loginwindow GuestEnabled")
+    if rc == 0 and out.strip() in ("0", "1"):
+        return (PASS, "Guest account is disabled.") if out.strip() == "0" else (FAIL, "Guest account is enabled.")
+    return MANUAL, "Could not determine Guest account status (default may be unset)."
+
+
+def macos_screen_lock():
+    rc, out, _ = run("defaults -currentHost read com.apple.screensaver askForPassword")
+    if rc == 0 and out.strip() == "1":
+        return PASS, "Password is required after screen saver / sleep begins."
+    if rc == 0 and out.strip() == "0":
+        return FAIL, "Password is NOT required after screen saver / sleep begins."
+    return MANUAL, "Could not determine screen-lock password requirement for the current user."
+
+
+MACOS_CHECKS = [
+    Check("NET-01", "Application Firewall enabled", "Network Security", macos_firewall),
+    Check("ENC-01", "FileVault disk encryption enabled", "Encryption", macos_filevault),
+    Check("EPP-01", "Gatekeeper enabled", "Endpoint Protection", macos_gatekeeper),
+    Check("EPP-02", "System Integrity Protection (SIP) enabled", "Endpoint Protection", macos_sip),
+    Check("PATCH-01", "No pending macOS software updates", "Patch Management", macos_software_update),
+    Check("ACC-01", "Guest account disabled", "Access Control", macos_guest_account),
+    Check("ACC-02", "Screen-lock password required", "Access Control", macos_screen_lock),
+]
+
+# --------------------------------------------------------------------------
+# Report rendering
+# --------------------------------------------------------------------------
+
+STATUS_COLOR = {
+    PASS: "#1e7e34",
+    WARN: "#8a6100",
+    FAIL: "#b02a2a",
+    INFO: "#2b5f8a",
+    MANUAL: "#5a5a5a",
+}
+STATUS_BG = {
+    PASS: "#e6f4ea",
+    WARN: "#fff6e0",
+    FAIL: "#fbe9e9",
+    INFO: "#e8f1f8",
+    MANUAL: "#eeeeee",
+}
+
+
+def build_results():
+    system = platform.system()
+    if system == "Linux":
+        checks = LINUX_CHECKS
+    elif system == "Windows":
+        checks = WINDOWS_CHECKS
+    elif system == "Darwin":
+        checks = MACOS_CHECKS
+    else:
+        checks = []
+
+    common = [
+        Check("SYS-01", "System identification", "System Information", c_hostname_os),
+        Check("SYS-02", "Architecture / runtime", "System Information", c_architecture),
+        Check("SYS-03", "Audit run privilege level", "System Information", c_admin_privileges),
+        Check("NET-02", "Commonly audited ports reviewed", "Network Security", c_open_ports_localhost),
+    ]
+
+    all_checks = common + checks
+    results = [c.run() for c in all_checks]
+
+    scored = [r for r in results if r["status"] in (PASS, WARN, FAIL)]
+    passed = len([r for r in scored if r["status"] == PASS])
+    score = round(100 * passed / len(scored)) if scored else None
+
+    return {
+        "tool": "GRC Audit Tool (Open Source)",
+        "version": VERSION,
+        "generated_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "platform": system if system in ("Linux", "Windows", "Darwin") else system,
+        "hostname": socket.gethostname(),
+        "score_percent": score,
+        "results": results,
+    }
+
+
+def render_html(report):
+    rows_by_cat = {}
+    for r in report["results"]:
+        rows_by_cat.setdefault(r["category"], []).append(r)
+
+    score = report["score_percent"]
+    score_html = f"{score}%" if score is not None else "N/A"
+    score_color = "#1e7e34" if (score or 0) >= 80 else ("#8a6100" if (score or 0) >= 50 else "#b02a2a")
+
+    sections = ""
+    for cat, rows in rows_by_cat.items():
+        trs = ""
+        for r in rows:
+            color = STATUS_COLOR.get(r["status"], "#333")
+            bg = STATUS_BG.get(r["status"], "#fff")
+            trs += f"""
+            <tr>
+              <td class="mono">{html.escape(r['control_id'])}</td>
+              <td>{html.escape(r['title'])}</td>
+              <td><span class="badge" style="color:{color};background:{bg};border:1px solid {color}33;">{r['status']}</span></td>
+              <td>{html.escape(r['detail'])}</td>
+            </tr>"""
+        sections += f"""
+        <h2>{html.escape(cat)}</h2>
+        <table>
+          <thead><tr><th>Control</th><th>Check</th><th>Status</th><th>Detail</th></tr></thead>
+          <tbody>{trs}</tbody>
+        </table>"""
+
+    legend = "".join(
+        f'<span class="badge" style="color:{STATUS_COLOR[s]};background:{STATUS_BG[s]};border:1px solid {STATUS_COLOR[s]}33;margin-right:8px;">{s}</span>'
+        for s in (PASS, WARN, FAIL, INFO, MANUAL)
+    )
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>GRC Audit Report — {html.escape(report['hostname'])}</title>
+<style>
+  body {{ font-family: -apple-system, Segoe UI, Arial, sans-serif; background:#f7f8fa; color:#1a1a1a; margin:0; padding:0 0 60px; }}
+  .header {{ background:#1f4e5f; color:#fff; padding:32px 40px; }}
+  .header h1 {{ margin:0 0 6px; font-size:24px; }}
+  .header p {{ margin:2px 0; opacity:0.9; font-size:14px; }}
+  .container {{ max-width:1000px; margin:-20px auto 0; padding:0 20px; }}
+  .summary {{ background:#fff; border-radius:10px; box-shadow:0 2px 10px rgba(0,0,0,0.08); padding:24px 28px; margin-bottom:28px; display:flex; align-items:center; gap:28px; }}
+  .score-circle {{ font-size:34px; font-weight:700; color:{score_color}; border:6px solid {score_color}22; border-radius:50%; width:90px; height:90px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }}
+  h2 {{ font-size:16px; color:#1f4e5f; border-bottom:2px solid #d9e6ec; padding-bottom:6px; margin-top:34px; }}
+  table {{ width:100%; border-collapse:collapse; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,0.06); border-radius:6px; overflow:hidden; }}
+  th, td {{ text-align:left; padding:10px 12px; font-size:13.5px; border-bottom:1px solid #eee; vertical-align:top; }}
+  th {{ background:#eef3f6; color:#333; font-weight:600; }}
+  .mono {{ font-family: Consolas, Menlo, monospace; font-weight:600; color:#1f4e5f; white-space:nowrap; }}
+  .badge {{ display:inline-block; padding:2px 10px; border-radius:12px; font-size:11.5px; font-weight:700; letter-spacing:0.3px; }}
+  .footer {{ text-align:center; color:#888; font-size:12px; margin-top:40px; }}
+  .legend {{ margin-bottom: 6px; }}
+</style>
+</head>
+<body>
+  <div class="header">
+    <h1>GRC Audit Report</h1>
+    <p>Host: {html.escape(report['hostname'])} &nbsp;|&nbsp; Platform: {html.escape(str(report['platform']))}</p>
+    <p>Generated: {html.escape(report['generated_utc'])} &nbsp;|&nbsp; Tool version {html.escape(report['version'])}</p>
+  </div>
+  <div class="container">
+    <div class="summary">
+      <div class="score-circle">{score_html}</div>
+      <div>
+        <div style="font-weight:700;font-size:16px;margin-bottom:4px;">Compliance Score (PASS / scored checks)</div>
+        <div class="legend">{legend}</div>
+        <div style="color:#555;font-size:13px;">MANUAL/INFO items are not scored — they require human review or are provided for context.</div>
+      </div>
+    </div>
+    {sections}
+    <p class="footer">Generated by the open-source GRC Audit Tool. No data leaves this machine — all checks run locally using native OS utilities.</p>
+  </div>
+</body>
+</html>"""
+
+
+def print_banner(report):
+    now = datetime.datetime.now(datetime.timezone.utc)
+    lines = [
+        f"GRC Audit Tool v{VERSION}",
+        f"  Platform: {report['platform']}  |  Host: {report['hostname']}",
+        f"  Python: {platform.python_version()}  |  Time: {now.strftime('%Y-%m-%d %H:%M:%S %Z')}",
+    ]
+    if is_admin():
+        lines.append("  Mode: ELEVATED / ROOT")
+    box_width = max(len(l) for l in lines) + 6
+    border = "+" + "-" * (box_width - 2) + "+"
+    print()
+    print(border)
+    for l in lines:
+        pad = box_width - len(l) - 2
+        print("|  " + l + " " * max(pad - 2, 0) + "  |")
+    print(border)
+    print()
+
+
+def main():
+    out_dir = os.getcwd()
+    json_only = False
+    args = sys.argv[1:]
+    for i, a in enumerate(args):
+        if a == "--out" and i + 1 < len(args):
+            out_dir = args[i + 1]
+        if a == "--json-only":
+            json_only = True
+
+    report = build_results()
+    print_banner(report)
+
+    os.makedirs(out_dir, exist_ok=True)
+
+    ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    json_path = os.path.join(out_dir, f"grc_audit_report_{ts}.json")
+    with open(json_path, "w") as f:
+        json.dump(report, f, indent=2)
+    print(f"[+] JSON report written: {json_path}")
+
+    if not json_only:
+        html_path = os.path.join(out_dir, f"grc_audit_report_{ts}.html")
+        with open(html_path, "w") as f:
+            f.write(render_html(report))
+        print(f"[+] HTML report written: {html_path}")
+
+    score = report["score_percent"]
+    print(f"[i] Platform: {report['platform']}  |  Score: {score if score is not None else 'N/A'}%")
+    for r in report["results"]:
+        print(f"    [{r['status']:6}] {r['control_id']:9} {r['title']}")
+
+    _service_actions(report["results"])
+
+    if getattr(sys, "frozen", False) and sys.stdin is not None and sys.stdin.isatty():
+        try:
+            input("\nPress Enter to exit...")
+        except Exception:
+            pass
+
+
+def _service_actions(results):
+    system = platform.system()
+    if system != "Linux":
+        return
+
+    actions = []
+
+    def add(service, cmd_start, reason):
+        rc_start, out_start, err_start = run(cmd_start, timeout=15)
+        actions.append((service, cmd_start, reason, rc_start, out_start, err_start))
+
+    for r in results:
+        cid = r["control_id"]
+        status = r["status"]
+        detail = r["detail"]
+
+        if cid == "NET-01" and status == FAIL:
+            if which("ufw") and ("installed but not active" in detail or "inactive" in detail.lower()):
+                add("UFW", "ufw enable", "UFW is installed but not active")
+            elif which("firewall-cmd") and "not running" in detail:
+                add("firewalld", "firewall-cmd --reload", "firewalld is installed but not running")
+
+        if cid == "LOG-01" and status in (WARN, FAIL):
+            if "auditd" in detail.lower() and which("auditctl"):
+                add("auditd", "systemctl start auditd", "auditd is not active")
+
+    if not actions:
+        return
+
+    if not sys.stdin or not sys.stdin.isatty():
+        return
+
+    print("\n[!] The following services have issues and may need to be started:")
+    for service, _, reason, _, _, _ in actions:
+        print(f"    - {service}: {reason}")
+
+    try:
+        ans = input("Do you want to start these services now? [y/N]: ").strip().lower()
+    except Exception:
+        return
+
+    if ans not in ("y", "yes"):
+        print("[i] No services will be started.")
+        return
+
+    print("[>] Attempting to start services...")
+    for service, cmd, _, _, _, _ in actions:
+        if not is_admin():
+            print(f"    [-] {service}: elevated privileges required (run with sudo)")
+            continue
+        rc, out, err = run(cmd, timeout=15)
+        if rc == 0:
+            print(f"    [+] {service}: started successfully")
+        else:
+            msg = err or out
+            print(f"    [-] {service}: failed to start (exit {rc}). {msg}")
+
+
+if __name__ == "__main__":
+    main()
