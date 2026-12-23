@@ -528,31 +528,22 @@ if __name__ == "__main__":
 
 
 class MacOSCISLevel1Tests(unittest.TestCase):
-    def test_supported_macos_versions_select_published_level1_benchmarks(self):
-        cases = [
-            ("27.0", "CIS Apple macOS 27 Golden Gate Benchmark", "1.0.0"),
-            ("26.1", "CIS Apple macOS 26 Tahoe Benchmark", "2.0.0"),
-            ("15.7.2", "CIS Apple macOS 15.0 Sequoia Benchmark", "3.0.0"),
-            ("14.8.1", "CIS Apple macOS 14.0 Sonoma Benchmark", "4.0.0"),
-        ]
-        for os_version, expected_name, expected_version in cases:
-            with self.subTest(os_version=os_version), patch.object(
-                grc_audit, "run", return_value=(0, os_version, "")
-            ):
-                status, metadata, _ = grc_audit.macos_cis_benchmark_metadata()
-            self.assertEqual(status, grc_audit.PASS)
-            self.assertEqual(metadata["benchmark"], expected_name)
-            self.assertEqual(metadata["version"], expected_version)
-            self.assertEqual(metadata["profile"], "Level 1")
-            self.assertFalse(metadata["compliance_claim"])
-            self.assertEqual(metadata["recommendations_assessed"], 2)
+    def test_macos_26_tahoe_selects_verified_level1_benchmark(self):
+        with patch.object(grc_audit, "run", return_value=(0, "26.1", "")):
+            status, metadata, _ = grc_audit.macos_cis_benchmark_metadata()
+        self.assertEqual(status, grc_audit.PASS)
+        self.assertEqual(metadata["benchmark"], "CIS Apple macOS 26 Tahoe Benchmark")
+        self.assertEqual(metadata["version"], "2.0.0")
+        self.assertEqual(metadata["profile"], "Level 1")
+        self.assertFalse(metadata["compliance_claim"])
+        self.assertEqual(metadata["recommendations_assessed"], 2)
 
     def test_unsupported_macos_version_requires_manual_profile_selection(self):
         with patch.object(grc_audit, "run", return_value=(0, "13.6.4", "")):
             status, metadata, detail = grc_audit.macos_cis_benchmark_metadata()
         self.assertEqual(status, grc_audit.MANUAL)
         self.assertIsNone(metadata)
-        self.assertIn("no explicitly mapped CIS benchmark", detail)
+        self.assertIn("currently supports only CIS Apple macOS 26 Tahoe", detail)
 
     def test_unavailable_product_version_requires_manual_profile_selection(self):
         with patch.object(grc_audit, "run", return_value=(1, "", "command unavailable")):
