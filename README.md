@@ -120,6 +120,33 @@ build_windows.bat
 Requirements to build: Python 3.9+ on the build machine only (not needed to
 *run* the resulting executable).
 
+## Safety and audit limitations
+
+The tool is read-only: it inspects system state and writes reports, but does not enable
+firewalls, start services, or otherwise change host configuration. Review findings
+before making changes manually. Running with elevated privileges can improve the
+coverage of some checks, but should be done only when appropriate.
+
+The compliance percentage is a lightweight indicator, not a certification. INFO and
+MANUAL results are excluded from the score; WARN and FAIL results are included.
+Some platform checks are best-effort and must be validated against your actual policy
+and benchmark version.
+
+Generated HTML/JSON reports can contain hostnames and system configuration details.
+Keep them out of public repositories and share them only with authorized recipients.
+
+## Tests and continuous integration
+
+Run the unit tests with:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+GitHub Actions runs the test suite on Linux, Windows, and macOS with Python 3.9 and
+3.13, and builds a platform-specific executable for each operating system. Build
+artifacts are available from the corresponding workflow run for 14 days.
+
 ## Source
 
 The full source is in `src/grc_audit.py` — a single, readable file with no
