@@ -493,7 +493,7 @@ def windows_cis_benchmark_metadata():
         "build": build,
         "recommendations_assessed": 14,
         "recommendations_automated": 12,
-        "recommendations_manual": 2,
+        "recommendations_manual": 5,
         "assessment_scope": "Twelve automated account-policy recommendations and two manual account-policy recommendations are assessed; other Level 1 recommendations are not assessed.",
         "compliance_claim": False,
     }
@@ -783,12 +783,12 @@ def macos_cis_benchmark_metadata():
         "version": benchmark_version,
         "operating_system_version": product_version,
         "profile": "Level 1",
-        "recommendations_assessed": 28,
+        "recommendations_assessed": 31,
         "recommendations_automated": 26,
         "recommendations_manual": 2,
         "compliance_claim": False,
         "reference": "https://www.cisecurity.org/benchmark/apple_os",
-    }, "Twenty-eight Level 1 recommendations are represented: twenty-six automated and two manual; remaining recommendations are not assessed."
+    }, "Thirty-one Level 1 recommendations are represented: twenty-six automated and five manual; remaining recommendations are not assessed."
 
 
 def _macos_cis_level1_check(recommendation_id, title, func, evidence_source):
@@ -955,6 +955,27 @@ def macos_cis_internet_sharing_disabled():
     if "enabled=1" in normalized or "enabled=true" in normalized:
         return FAIL, "Internet Sharing NAT is enabled."
     return MANUAL, "Internet Sharing NAT output did not contain a recognizable Enabled value."
+
+
+def macos_cis_remote_management_manual():
+    return MANUAL, (
+        "Verify Apple Remote Desktop / Remote Management is disabled in System Settings > General > Sharing. "
+        "This audit does not infer the state from Screen Sharing or an unverified launchd label."
+    )
+
+
+def macos_cis_time_machine_encryption_manual():
+    return MANUAL, (
+        "If Time Machine is enabled, enumerate every configured backup destination and verify that each "
+        "destination volume is encrypted. If Time Machine is disabled, record that applicability evidence."
+    )
+
+
+def macos_cis_system_preferences_admin_password_manual():
+    return MANUAL, (
+        "Verify the authorization database requires administrator authentication for system-wide preference "
+        "changes. A general admin-group membership check is not sufficient evidence."
+    )
 
 
 def macos_cis_airdrop_disabled():
@@ -1380,6 +1401,24 @@ MACOS_CIS_LEVEL1_CHECKS = [
         "Ensure Wake for Network Access Is Disabled",
         macos_cis_wake_for_network_disabled,
         "/usr/bin/pmset -g custom (all reported womp values)",
+    ),
+    _macos_cis_level1_check(
+        "2.3.3.5",
+        "Ensure Remote Management Is Disabled",
+        macos_cis_remote_management_manual,
+        "Manual review of Apple Remote Desktop / Remote Management sharing state",
+    ),
+    _macos_cis_level1_check(
+        "2.3.4.2",
+        "Ensure Time Machine Backup Volumes Are Encrypted When Time Machine Is Enabled",
+        macos_cis_time_machine_encryption_manual,
+        "Manual inventory of Time Machine destinations and encryption state",
+    ),
+    _macos_cis_level1_check(
+        "2.6.8",
+        "Ensure Administrator Password Is Required for System-Wide Preferences",
+        macos_cis_system_preferences_admin_password_manual,
+        "Manual review of authorization database system.preferences rights",
     ),
 ]
 
