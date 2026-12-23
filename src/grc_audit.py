@@ -526,6 +526,11 @@ try {
     }
   } catch [System.Management.Automation.ItemNotFoundException] { $relax = 0 }
     catch { $relax = $null }
+  $limitBlankPasswordUse = $null
+  try {
+    $lsa = Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' -Name 'LimitBlankPasswordUse' -ErrorAction Stop
+    $limitBlankPasswordUse = [int]$lsa.LimitBlankPasswordUse
+  } catch { $limitBlankPasswordUse = $null }
   [pscustomobject]@{
     PasswordHistorySize = Read-PolicyValue 'PasswordHistorySize'
     MaximumPasswordAge = Read-PolicyValue 'MaximumPasswordAge'
@@ -537,11 +542,6 @@ try {
     LockoutDuration = Read-PolicyValue 'LockoutDuration'
     LockoutBadCount = Read-PolicyValue 'LockoutBadCount'
     ResetLockoutCount = Read-PolicyValue 'ResetLockoutCount'
-    $limitBlankPasswordUse = $null
-    try {
-      $lsa = Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' -Name 'LimitBlankPasswordUse' -ErrorAction Stop
-      $limitBlankPasswordUse = [int]$lsa.LimitBlankPasswordUse
-    } catch { $limitBlankPasswordUse = $null }
     LimitBlankPasswordUse = $limitBlankPasswordUse
   } | ConvertTo-Json -Compress
 } finally {
