@@ -19,6 +19,7 @@ requires no Python installation on the target machine.
 """
 
 import datetime
+import functools
 import html
 import json
 import os
@@ -79,11 +80,12 @@ CONTROL_MAPPINGS = {
 
 
 class Check:
-    def __init__(self, control_id, title, category, func):
+    def __init__(self, control_id, title, category, func, benchmark=None):
         self.control_id = control_id
         self.title = title
         self.category = category
         self.func = func
+        self.benchmark = benchmark or {}
 
     def run(self):
         try:
@@ -99,6 +101,7 @@ class Check:
             "status": status,
             "detail": detail,
             "mappings": CONTROL_MAPPINGS.get(self.control_id, {}),
+            "benchmark": self.benchmark,
         }
 
 
@@ -398,6 +401,141 @@ def windows_screen_lock():
     return MANUAL, "Screen-lock timeout registry value not set or not readable for the current user."
 
 
+def windows_cis_benchmark_metadata():
+    """Identify the Windows 11 edition and its matching published CIS benchmark."""
+    command = (
+        "$cv = Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion'; "
+        "[pscustomobject]@{edition_id=$cv.EditionID; product_name=$cv.ProductName; "
+        "build=[int]$cv.CurrentBuildNumber} | ConvertTo-Json -Compress"
+    )
+    rc, out, _ = _powershell(command)
+    if rc != 0 or not out.strip():
+        return MANUAL, None, "Could not identify Windows edition/build from the Windows version registry."
+    try:
+        data = json.loads(out)
+        edition = str(data.get("edition_id") or "").strip()
+        product = str(data.get("product_name") or "").strip()
+        build = int(data.get("build"))
+    except (ValueError, TypeError, AttributeError):
+        return MANUAL, None, "Windows edition/build inventory returned an unrecognized response."
+    if build < 22000 or "windows 11" not in product.lower():
+        return MANUAL, None, f"Detected {product or 'an unknown Windows product'} build {build}; Windows 11 benchmark is not applicable."
+    enterprise_editions = {"Enterprise", "EnterpriseN", "EnterpriseS", "EnterpriseG"}
+    standalone_editions = {
+        "Core", "CoreN", "Professional", "ProfessionalN",
+        "ProfessionalEducation", "ProfessionalWorkstation",
+    }
+    if edition in enterprise_editions:
+        title = "CIS Microsoft Windows 11 Enterprise Benchmark"
+        version = "5.1.1"
+    elif edition in standalone_editions:
+        title = "CIS Microsoft Windows 11 Stand-alone Benchmark"
+        version = "5.0.1"
+    else:
+        return MANUAL, None, f"Windows 11 edition {edition or 'unknown'} is not mapped to a supported CIS benchmark; select the applicable benchmark manually."
+    metadata = {
+        "benchmark": title,
+        "version": version,
+        "profile": "Level 1",
+        "edition_id": edition,
+        "product_name": product,
+        "build": build,
+        "assessment_scope": "Seven password-policy recommendations are evaluated; other Level 1 recommendations are not assessed.",
+        "compliance_claim": False,
+    }
+    return PASS, metadata, f"Selected {title} v{version}, Level 1, for edition {edition} (build {build})."
+
+
+@functools.lru_cache(maxsize=1)
+def _windows_cis_password_policy_snapshot():
+    """Export effective local security policy once; no policy settings are changed."""
+    script = r"""
+$path = Join-Path $env:TEMP ([guid]::NewGuid().ToString() + '.inf')
+try {
+  & secedit.exe /export /cfg $path /areas SECURITYPOLICY | Out-Null
+  if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $path)) {
+    throw 'secedit export failed'
+  }
+  $lines = Get-Content -LiteralPath $path
+  function Read-PolicyValue([string]$name) {
+    $line = $lines | Where-Object { $_ -match ('^\s*' + [regex]::Escape($name) + '\s*=') } | Select-Object -First 1
+    if ($null -eq $line) { return $null }
+    return (($line -split '=', 2)[1]).Trim()
+  }
+  $relax = 0
+  try {
+    $value = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\SAM' -Name RelaxMinimumPasswordLengthLimits -ErrorAction Stop).RelaxMinimumPasswordLengthLimits
+    if ($null -ne $value) { $relax = [int]$value }
+  } catch [System.Management.Automation.ItemNotFoundException] { $relax = 0 }
+    catch { $relax = $null }
+  [pscustomobject]@{
+    PasswordHistorySize = Read-PolicyValue 'PasswordHistorySize'
+    MaximumPasswordAge = Read-PolicyValue 'MaximumPasswordAge'
+    MinimumPasswordAge = Read-PolicyValue 'MinimumPasswordAge'
+    MinimumPasswordLength = Read-PolicyValue 'MinimumPasswordLength'
+    PasswordComplexity = Read-PolicyValue 'PasswordComplexity'
+    ClearTextPassword = Read-PolicyValue 'ClearTextPassword'
+    RelaxMinimumPasswordLengthLimits = $relax
+  } | ConvertTo-Json -Compress
+} finally {
+  Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+}
+"""
+    rc, out, err = _powershell(script, timeout=25)
+    if rc != 0 or not out.strip():
+        return None, f"Could not export effective local security policy: {err or 'secedit returned no data'}"
+    try:
+        values = json.loads(out)
+        if not isinstance(values, dict):
+            raise ValueError("expected JSON object")
+        return values, ""
+    except (ValueError, TypeError):
+        return None, "Effective local security policy export returned invalid JSON."
+
+
+def _windows_cis_password_check(setting, requirement, predicate):
+    values, error = _windows_cis_password_policy_snapshot()
+    if values is None:
+        return MANUAL, error
+    raw = values.get(setting)
+    if raw is None or str(raw).strip() == "":
+        return MANUAL, f"Effective policy value {setting} was not present in the secedit export."
+    try:
+        value = int(str(raw).strip())
+    except (ValueError, TypeError):
+        return MANUAL, f"Effective policy value {setting} was not numeric: {raw!r}."
+    if predicate(value):
+        return PASS, f"Observed {setting}={value}; meets Level 1 requirement: {requirement}."
+    return FAIL, f"Observed {setting}={value}; does not meet Level 1 requirement: {requirement}."
+
+
+def _windows_cis_benchmark_check(recommendation_id, title, setting, requirement, predicate):
+    return Check(
+        recommendation_id,
+        title,
+        "CIS Windows 11 Benchmark — Level 1",
+        lambda: _windows_cis_password_check(setting, requirement, predicate),
+        benchmark={
+            "authority": "CIS",
+            "benchmark_family": "Microsoft Windows 11",
+            "profile": "Level 1",
+            "recommendation_id": recommendation_id,
+            "evidence_source": "secedit effective local security policy export / SAM policy registry",
+        },
+    )
+
+
+WINDOWS_CIS_LEVEL1_PASSWORD_CHECKS = [
+    _windows_cis_benchmark_check("1.1.1", "Enforce password history is set to 24 or more passwords", "PasswordHistorySize", "24 or more passwords", lambda value: value >= 24),
+    _windows_cis_benchmark_check("1.1.2", "Maximum password age is 365 or fewer days, but not 0", "MaximumPasswordAge", "1–365 days", lambda value: 1 <= value <= 365),
+    _windows_cis_benchmark_check("1.1.3", "Minimum password age is 1 or more day(s)", "MinimumPasswordAge", "1 or more days", lambda value: value >= 1),
+    _windows_cis_benchmark_check("1.1.4", "Minimum password length is 14 or more characters", "MinimumPasswordLength", "14 or more characters", lambda value: value >= 14),
+    _windows_cis_benchmark_check("1.1.5", "Password complexity requirements are enabled", "PasswordComplexity", "Enabled (1)", lambda value: value == 1),
+    _windows_cis_benchmark_check("1.1.6", "Relax minimum password length limits is enabled", "RelaxMinimumPasswordLengthLimits", "Enabled (1)", lambda value: value == 1),
+    _windows_cis_benchmark_check("1.1.7", "Reversible password encryption is disabled", "ClearTextPassword", "Disabled (0)", lambda value: value == 0),
+]
+
+
 WINDOWS_CHECKS = [
     Check("NET-01", "Windows Firewall enabled on all profiles", "Network Security", windows_firewall),
     Check("ENC-01", "BitLocker disk encryption enabled", "Encryption", windows_bitlocker),
@@ -506,10 +644,29 @@ STATUS_BG = {
 
 def build_results():
     system = platform.system()
+    cis_benchmark_metadata = {"assessment": "not_applicable"}
     if system == "Linux":
         checks = LINUX_CHECKS
     elif system == "Windows":
-        checks = WINDOWS_CHECKS
+        checks = list(WINDOWS_CHECKS)
+        profile_status, profile, profile_detail = windows_cis_benchmark_metadata()
+        if profile_status == PASS and profile:
+            cis_benchmark_metadata = profile
+            checks.extend(WINDOWS_CIS_LEVEL1_PASSWORD_CHECKS)
+        else:
+            cis_benchmark_metadata = {
+                "assessment": "manual",
+                "profile": "Level 1",
+                "detail": profile_detail,
+                "compliance_claim": False,
+            }
+            checks.append(Check(
+                "CIS-WIN11-PROFILE",
+                "Identify applicable Windows 11 CIS Benchmark edition",
+                "CIS Windows 11 Benchmark — Level 1",
+                lambda: (MANUAL, profile_detail),
+                benchmark={"authority": "CIS", "profile": "Level 1", "recommendations_assessed": 0},
+            ))
     elif system == "Darwin":
         checks = MACOS_CHECKS
     else:
@@ -525,7 +682,8 @@ def build_results():
     all_checks = common + checks
     results = [c.run() for c in all_checks]
 
-    scored = [r for r in results if r["status"] in (PASS, WARN, FAIL)]
+    # Keep benchmark recommendation results separate from the tool's heuristic score.
+    scored = [r for r in results if r["status"] in (PASS, WARN, FAIL) and not r.get("benchmark")]
     passed = len([r for r in scored if r["status"] == PASS])
     score = round(100 * passed / len(scored)) if scored else None
     status_counts = {status: sum(1 for r in results if r["status"] == status)
@@ -547,6 +705,7 @@ def build_results():
             "cis_controls_v8_1": {"version": "8.1", "mapping_type": "indicative safeguard crosswalk", "reference": "https://www.cisecurity.org/controls/v8-1"},
             "nist_csf_2_0": {"version": "2.0", "mapping_type": "indicative subcategory crosswalk", "reference": "https://www.nist.gov/cyberframework"},
             "limitations": "Crosswalks are contextual references, not official certification mappings, a complete CIS Benchmark assessment, or evidence of organizational conformity.",
+            "cis_benchmarks": cis_benchmark_metadata,
         },
         "results": results,
     }
@@ -575,6 +734,9 @@ def render_html(report):
             nist_text = ", ".join(nist_refs) if nist_refs else "none assigned"
             mapping_status = mapping.get("mapping_status", "none")
             mapping_detail = f"CIS Controls v8.1: {cis_text}; NIST CSF 2.0: {nist_text}. {mapping.get('rationale', '')}"
+            benchmark = r.get("benchmark", {})
+            if benchmark:
+                mapping_detail += f" CIS Benchmark {benchmark.get('profile', '')} recommendation {benchmark.get('recommendation_id', '')}; evidence: {benchmark.get('evidence_source', 'profile inventory')}."
             trs += f"""
             <tr>
               <td class="mono">{html.escape(r['control_id'])}</td>
@@ -633,6 +795,7 @@ def render_html(report):
         <div style="color:#555;font-size:13px;">PASS / (PASS + WARN + FAIL). INFO and MANUAL are excluded. Assessment coverage: {report['assessment_coverage_percent']}%.</div>
         <div style="color:#555;font-size:13px;">Results: PASS {report['status_counts']['PASS']} | WARN {report['status_counts']['WARN']} | FAIL {report['status_counts']['FAIL']} | INFO {report['status_counts']['INFO']} | MANUAL {report['status_counts']['MANUAL']}</div>
         <div style="color:#555;font-size:13px;">Framework mappings are indicative crosswalks, not evidence of CIS Benchmark conformance or NIST CSF implementation.</div>
+        <div style="color:#555;font-size:13px;">CIS Benchmark assessment: {html.escape(str(report['framework_metadata'].get('cis_benchmarks', {}).get('benchmark', report['framework_metadata'].get('cis_benchmarks', {}).get('assessment', 'not applicable'))))} — {html.escape(str(report['framework_metadata'].get('cis_benchmarks', {}).get('profile', 'not selected')))}. This is partial recommendation coverage, not a compliance determination.</div>
       </div>
     </div>
     {sections}
