@@ -85,7 +85,7 @@ class Windows11CISLevel1Tests(unittest.TestCase):
         self.assertEqual(metadata["profile"], "Level 1")
         self.assertEqual(metadata["recommendations_assessed"], 14)
         self.assertEqual(metadata["recommendations_automated"], 12)
-        self.assertEqual(metadata["recommendations_manual"], 2)
+        self.assertEqual(metadata["recommendations_manual"], 5)
 
     def test_professional_edition_selects_standalone_benchmark(self):
         with patch.object(grc_audit, "_powershell", return_value=(
@@ -534,7 +534,7 @@ class MacOSCISLevel1Tests(unittest.TestCase):
         self.assertEqual(metadata["version"], "2.0.0")
         self.assertEqual(metadata["profile"], "Level 1")
         self.assertFalse(metadata["compliance_claim"])
-        self.assertEqual(metadata["recommendations_assessed"], 28)
+        self.assertEqual(metadata["recommendations_assessed"], 31)
 
     def test_unsupported_macos_version_requires_manual_profile_selection(self):
         with patch.object(grc_audit, "run", return_value=(0, "13.6.4", "")):
@@ -550,11 +550,11 @@ class MacOSCISLevel1Tests(unittest.TestCase):
         self.assertIsNone(metadata)
         self.assertIn("Could not determine", detail)
 
-    def test_all_twenty_eight_recommendations_have_level1_metadata(self):
+    def test_all_thirty_one_recommendations_have_level1_metadata(self):
         self.assertEqual(
             [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS],
             ["2.2.1", "2.6.5", "2.2.2", "2.3.3.1", "2.3.3.4",
-             "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "2.3.3.2", "2.3.3.3", "2.3.3.6", "2.3.3.7", "2.3.3.10", "2.11.1", "2.11.2", "2.11.3", "2.11.4", "2.11.5", "2.12.1", "2.3.1.1", "2.3.1.2", "2.3.2.1", "2.3.2.2", "2.6.6", "2.10.3"],
+             "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "2.3.3.2", "2.3.3.3", "2.3.3.6", "2.3.3.7", "2.3.3.10", "2.11.1", "2.11.2", "2.11.3", "2.11.4", "2.11.5", "2.12.1", "2.3.1.1", "2.3.1.2", "2.3.2.1", "2.3.2.2", "2.6.6", "2.10.3", "2.3.3.5", "2.3.4.2", "2.6.8"],
         )
         for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS:
             self.assertEqual(check.benchmark["profile"], "Level 1")
@@ -622,7 +622,7 @@ class MacOSTahoeSoftwareUpdateTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         for recommendation_id in ("1.1", "1.2", "1.3", "1.4", "1.5", "1.6"):
             self.assertIn(recommendation_id, ids)
-        self.assertEqual(len(ids), 28)
+        self.assertEqual(len(ids), 31)
 
     def test_softwareupdate_no_pending_updates_passes(self):
         with patch.object(grc_audit, "run", return_value=(0, "No new software available.", "")):
@@ -844,6 +844,20 @@ class MacOSTahoeAirDropTimeAndFileVaultTests(unittest.TestCase):
             self.assertEqual(grc_audit.macos_cis_filevault_enabled_and_locked()[0], grc_audit.MANUAL)
         with patch.object(grc_audit, "macos_filevault", return_value=(grc_audit.FAIL, "FileVault is off.")):
             self.assertEqual(grc_audit.macos_cis_filevault_enabled_and_locked()[0], grc_audit.FAIL)
+
+
+
+class MacOSTahoeManualRecommendationTests(unittest.TestCase):
+    def test_manual_recommendations_are_registered_with_stable_ids(self):
+        ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
+        for recommendation_id in ("2.3.3.5", "2.3.4.2", "2.6.8"):
+            self.assertIn(recommendation_id, ids)
+        self.assertEqual(len(ids), 31)
+
+    def test_remote_management_time_machine_and_admin_preference_controls_remain_manual(self):
+        self.assertEqual(grc_audit.macos_cis_remote_management_manual()[0], grc_audit.MANUAL)
+        self.assertEqual(grc_audit.macos_cis_time_machine_encryption_manual()[0], grc_audit.MANUAL)
+        self.assertEqual(grc_audit.macos_cis_system_preferences_admin_password_manual()[0], grc_audit.MANUAL)
 
 if __name__ == "__main__":
     unittest.main()
