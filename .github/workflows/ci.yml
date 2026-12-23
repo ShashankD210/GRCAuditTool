@@ -68,7 +68,7 @@ jobs:
       - name: Verify read-only security policy export
         shell: pwsh
         run: |
-          python -c "import sys; sys.path.insert(0, 'src'); import grc_audit; values, error = grc_audit._windows_cis_account_policy_snapshot(); assert values is not None, error; required = {'PasswordHistorySize', 'MaximumPasswordAge', 'MinimumPasswordAge', 'MinimumPasswordLength', 'PasswordComplexity', 'ClearTextPassword', 'LockoutDuration', 'LockoutBadCount', 'ResetLockoutCount'}; missing = required.difference(values); assert not missing, f'Missing policy values: {sorted(missing)}'; print('Server 2022 security policy export passed')"
+          python -c "import sys; sys.path.insert(0, 'src'); import grc_audit; values, error = grc_audit._windows_cis_account_policy_snapshot(); assert values is not None, error; required = {'PasswordHistorySize', 'MaximumPasswordAge', 'MinimumPasswordAge', 'MinimumPasswordLength', 'PasswordComplexity', 'ClearTextPassword', 'LockoutDuration', 'LockoutBadCount', 'ResetLockoutCount', 'LimitBlankPasswordUse'}; missing = required.difference(values); assert not missing, f'Missing policy values: {sorted(missing)}'; print('Server 2022 security policy export passed')"
 
   build:
     name: Build executable (${{ matrix.os }})

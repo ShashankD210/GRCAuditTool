@@ -13,7 +13,7 @@ Official benchmark catalogue: https://www.cisecurity.org/benchmark/microsoft_win
 
 ## Implemented recommendation coverage
 
-This initial implementation assesses only shared account-policy recommendations in sections 1.1 and 1.2. It is a partial technical assessment, not a full Level 1 assessment.
+This implementation assesses shared account-policy recommendations in sections 1.1 and 1.2, plus a small Member Server local-account subset in section 2.3.1. It is a partial technical assessment, not a full Level 1 assessment.
 
 | Recommendation | Requirement | Evidence | Member Server | Domain Controller |
 |---|---|---|---|---|
@@ -28,14 +28,17 @@ This initial implementation assesses only shared account-policy recommendations 
 | 1.2.2 | Account lockout threshold: 1–5 invalid attempts | Effective security policy export | Automated | Automated |
 | 1.2.3 | Allow Administrator account lockout enabled | Manual effective policy review | MANUAL (Member Server only) | Not applicable |
 | 1.2.4 | Reset account lockout counter after at least 15 minutes | Effective security policy export | Automated | Automated |
+| 2.3.1.1 | Guest account status disabled | Read-only local Guest account query | Automated (Member Server only) | Not assessed |
+| 2.3.1.2 | Limit local account use of blank passwords to console logon only enabled | LSA registry value | Automated (Member Server only) | Not assessed |
+| 2.3.1.3 | Configure Accounts: Rename administrator account | Manual effective policy review | MANUAL | Not assessed |
 
-The Member Server profile currently emits 11 recommendation records: 10 automated and one MANUAL (1.2.3). The Domain Controller profile emits 10 automated shared recommendations; the Member Server-only 1.2.3 recommendation is not included in that profile's results.
+The Member Server profile currently emits 14 recommendation records: 12 automated and two MANUAL (1.2.3 and 2.3.1.3). The Domain Controller profile emits 10 automated shared account-policy recommendations; Member Server local-account recommendations are not included in that profile's results.
 
 ## Evidence collection and limitations
 
-The checks reuse the read-only secedit /export and registry evidence collection. No security settings are applied or remediated. Temporary export files are deleted after parsing.
+The checks reuse the read-only secedit /export and registry evidence collection. The Member Server local-account checks also query the built-in Guest account and the LSA LimitBlankPasswordUse registry value. No security settings are applied or remediated. Temporary export files are deleted after parsing.
 
-- The tool does not yet assess the remaining Level 1 recommendations in sections 2–N, including the role-specific user-rights assignments, audit policy, security options, services, and DC-specific controls.
+- The tool does not yet assess the remaining Level 1 recommendations in sections 2–N, including the role-specific user-rights assignments, audit policy, most security options, services, and DC-specific controls. The Domain Controller profile currently includes only the ten shared account-policy recommendations; its section 2.3.1 account settings are not assessed.
 - The domain role is inferred from the local Win32_ComputerSystem.DomainRole; the tool does not verify that Group Policy processing is healthy or that the observed effective settings are sourced from the expected domain GPO.
 - A Windows Server 2022 standalone/workgroup host is not assessed by this domain-joined benchmark; the separate CIS Stand-alone v2.0.1 profile is out of scope.
 - No CIS compliance percentage or compliance claim is produced.

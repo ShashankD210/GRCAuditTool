@@ -291,9 +291,9 @@ class WindowsServer2022CISLevel1Tests(unittest.TestCase):
         self.assertEqual(metadata["benchmark"], "CIS Microsoft Windows Server 2022 Benchmark")
         self.assertEqual(metadata["version"], "5.1.0")
         self.assertEqual(metadata["profile"], "Level 1 - Member Server")
-        self.assertEqual(metadata["recommendations_assessed"], 11)
-        self.assertEqual(metadata["recommendations_automated"], 10)
-        self.assertEqual(metadata["recommendations_manual"], 1)
+        self.assertEqual(metadata["recommendations_assessed"], 14)
+        self.assertEqual(metadata["recommendations_automated"], 12)
+        self.assertEqual(metadata["recommendations_manual"], 2)
         self.assertFalse(metadata["compliance_claim"])
         self.assertIn("Member Server", detail)
 
@@ -339,6 +339,29 @@ class WindowsServer2022CISLevel1Tests(unittest.TestCase):
         result = admin_lockout.run()
         self.assertEqual(result["status"], grc_audit.MANUAL)
         self.assertEqual(result["benchmark"]["applicability"], "Member Server only")
+
+    def test_member_server_local_account_recommendations_have_stable_ids(self):
+        expected = ["2.3.1.1", "2.3.1.2", "2.3.1.3"]
+        self.assertEqual([check.control_id for check in grc_audit.WINDOWS_SERVER_2022_CIS_LEVEL1_MEMBER_CHECKS], expected)
+
+    def test_member_server_guest_account_check_is_automated(self):
+        check = next(check for check in grc_audit.WINDOWS_SERVER_2022_CIS_LEVEL1_MEMBER_CHECKS if check.control_id == "2.3.1.1")
+        with patch.object(grc_audit, "windows_guest_account", return_value=(grc_audit.PASS, "Guest disabled")):
+            result = check.run()
+        self.assertEqual(result["status"], grc_audit.PASS)
+        self.assertEqual(result["benchmark"]["applicability"], "Member Server only")
+
+    def test_blank_password_console_only_setting_passes_and_fails(self):
+        for value, expected_status in (("1", grc_audit.PASS), ("0", grc_audit.FAIL)):
+            with patch.object(grc_audit, "_windows_cis_account_policy_snapshot", return_value=({"LimitBlankPasswordUse": value}, "")):
+                status, _ = grc_audit._windows_cis_numeric_policy_check("LimitBlankPasswordUse", "Enabled (1)", lambda number: number == 1)
+            self.assertEqual(status, expected_status)
+
+    def test_administrator_account_rename_requires_manual_policy_review(self):
+        check = next(check for check in grc_audit.WINDOWS_SERVER_2022_CIS_LEVEL1_MEMBER_CHECKS if check.control_id == "2.3.1.3")
+        result = check.run()
+        self.assertEqual(result["status"], grc_audit.MANUAL)
+        self.assertIn("Manual verification", result["detail"])
 
     def test_server_benchmark_policy_results_use_server_family_metadata(self):
         values = {
