@@ -539,7 +539,7 @@ try {
     ResetLockoutCount = Read-PolicyValue 'ResetLockoutCount'
     $limitBlankPasswordUse = $null
     try {
-      $lsa = Get-ItemProperty -LiteralPath 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Lsa' -Name 'LimitBlankPasswordUse' -ErrorAction Stop
+      $lsa = Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' -Name 'LimitBlankPasswordUse' -ErrorAction Stop
       $limitBlankPasswordUse = [int]$lsa.LimitBlankPasswordUse
     } catch { $limitBlankPasswordUse = $null }
     LimitBlankPasswordUse = $limitBlankPasswordUse
