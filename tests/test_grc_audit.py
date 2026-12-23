@@ -885,12 +885,12 @@ class MacOSTahoePowerNapTests(unittest.TestCase):
     def test_power_nap_checks_intel_hardware_and_all_power_profiles(self):
         with patch.object(grc_audit, "run", side_effect=[
             (0, "Intel(R) Core(TM) i7", ""),
-            (0, "Battery Power:\\npowernap 0\\nAC Power:\\npowernap 0", ""),
+            (0, "Battery Power:\npowernap 0\nAC Power:\npowernap 0", ""),
         ]):
             self.assertEqual(grc_audit.macos_cis_power_nap_disabled()[0], grc_audit.PASS)
         with patch.object(grc_audit, "run", side_effect=[
             (0, "Intel(R) Core(TM) i7", ""),
-            (0, "Battery Power:\\npowernap 0\\nAC Power:\\npowernap 1", ""),
+            (0, "Battery Power:\npowernap 0\nAC Power:\npowernap 1", ""),
         ]):
             self.assertEqual(grc_audit.macos_cis_power_nap_disabled()[0], grc_audit.FAIL)
 
