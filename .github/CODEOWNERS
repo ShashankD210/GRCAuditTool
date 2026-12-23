@@ -1,0 +1,6 @@
+# Route workflow, audit logic, and benchmark-scope changes to the repository owner.
+/.github/ @ShashankD210
+/src/grc_audit.py @ShashankD210
+/docs/CIS-*.md @ShashankD210
+/docs/RELEASE-CHECKLIST.md @ShashankD210
+/docs/REPOSITORY-SECURITY-SETUP.md @ShashankD210
