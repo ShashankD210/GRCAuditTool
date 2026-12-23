@@ -786,9 +786,9 @@ def macos_cis_benchmark_metadata():
     # Tahoe remains a separate, independently reviewed profile.
     if major != "26":
         return MANUAL, None, (
-            f"Detected macOS {product_version}; this implementation supports "
-            "CIS Apple macOS 26 Tahoe v2.0.0 or identifies macOS 27 Golden Gate "
-            "v1.0.0 as an unimplemented profile. Other releases require manual selection."
+            f"Detected macOS {product_version}; this implementation currently supports only "
+            "CIS Apple macOS 26 Tahoe Benchmark v2.0.0 Level 1. macOS 27 Golden Gate "
+            "v1.0.0 is identified separately but is not assessed. Other releases require manual selection."
         )
     selected = ("Apple macOS 26 Tahoe", "2.0.0")
     benchmark_name, benchmark_version = selected
