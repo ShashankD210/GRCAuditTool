@@ -452,12 +452,12 @@ def windows_cis_benchmark_metadata():
             "product_name": product,
             "build": build,
             "domain_role": domain_role,
-            "recommendations_assessed": 11 if is_member_server else 10,
-            "recommendations_automated": 10,
-            "recommendations_manual": 1 if is_member_server else 0,
+            "recommendations_assessed": 14 if is_member_server else 10,
+            "recommendations_automated": 12 if is_member_server else 10,
+            "recommendations_manual": 2 if is_member_server else 0,
             "assessment_scope": (
-                "Ten automated account-policy recommendations and one manual Member Server-only "
-                "recommendation are assessed; other Level 1 recommendations are not assessed."
+                "Twelve automated account-policy and local-account recommendations and two manual "
+                "Member Server-only recommendations are assessed; other Level 1 recommendations are not assessed."
                 if is_member_server else
                 "Ten automated shared account-policy recommendations are assessed; Member Server-only "
                 "recommendation 1.2.3 and all other Level 1 recommendations are not assessed."
@@ -537,7 +537,12 @@ try {
     LockoutDuration = Read-PolicyValue 'LockoutDuration'
     LockoutBadCount = Read-PolicyValue 'LockoutBadCount'
     ResetLockoutCount = Read-PolicyValue 'ResetLockoutCount'
-    LimitBlankPasswordUse = Read-PolicyValue 'LimitBlankPasswordUse'
+    $limitBlankPasswordUse = $null
+    try {
+      $lsa = Get-ItemProperty -LiteralPath 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Lsa' -Name 'LimitBlankPasswordUse' -ErrorAction Stop
+      $limitBlankPasswordUse = [int]$lsa.LimitBlankPasswordUse
+    } catch { $limitBlankPasswordUse = $null }
+    LimitBlankPasswordUse = $limitBlankPasswordUse
   } | ConvertTo-Json -Compress
 } finally {
   Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
@@ -641,6 +646,44 @@ WINDOWS_SERVER_2022_CIS_LEVEL1_CHECKS = [
         },
     ),
     _windows_server_2022_cis_check("1.2.4", "Reset account lockout counter after 15 or more minutes", "ResetLockoutCount", "15 or more minutes", lambda value: value >= 15),
+]
+
+
+WINDOWS_SERVER_2022_CIS_LEVEL1_MEMBER_CHECKS = [
+    Check(
+        "2.3.1.1",
+        "Accounts: Guest account status is disabled (Member Server only)",
+        "CIS Microsoft Windows Server 2022 Benchmark — Level 1 - Member Server",
+        lambda: windows_guest_account(),
+        benchmark={
+            "authority": "CIS",
+            "benchmark_family": "Microsoft Windows Server 2022",
+            "profile": "Level 1 - Member Server",
+            "recommendation_id": "2.3.1.1",
+            "applicability": "Member Server only",
+            "evidence_source": "Read-only local Guest account status query",
+        },
+    ),
+    _windows_server_2022_cis_check(
+        "2.3.1.2",
+        "Limit local account use of blank passwords to console logon only is enabled",
+        "LimitBlankPasswordUse",
+        "Enabled (1)",
+        lambda value: value == 1,
+    ),
+    Check(
+        "2.3.1.3",
+        "Configure Accounts: Rename administrator account",
+        "CIS Microsoft Windows Server 2022 Benchmark — Level 1 - Member Server",
+        lambda: (MANUAL, "Manual verification required: confirm the built-in Administrator account rename policy is configured in the effective Member Server security policy."),
+        benchmark={
+            "authority": "CIS",
+            "benchmark_family": "Microsoft Windows Server 2022",
+            "profile": "Level 1 - Member Server",
+            "recommendation_id": "2.3.1.3",
+            "evidence_source": "Manual review of effective local/domain security policy",
+        },
+    ),
 ]
 
 
@@ -819,6 +862,8 @@ def build_results():
                 if profile.get("server_role") == "Domain Controller":
                     server_checks = [check for check in server_checks if check.control_id != "1.2.3"]
                 checks.extend(server_checks)
+                if profile.get("server_role") == "Member Server":
+                    checks.extend(WINDOWS_SERVER_2022_CIS_LEVEL1_MEMBER_CHECKS)
             else:
                 checks.extend(WINDOWS_CIS_LEVEL1_ACCOUNT_POLICY_CHECKS)
         else:
