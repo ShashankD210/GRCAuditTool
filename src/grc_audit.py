@@ -1354,6 +1354,32 @@ def macos_screen_lock():
     return MANUAL, "Could not determine screen-lock password requirement for the current user."
 
 
+def macos_local_account_inventory():
+    """Return a read-only inventory of local human-range UIDs and direct admin members."""
+    users_rc, users_out, _ = run(["/usr/bin/dscl", ".", "-list", "/Users", "UniqueID"])
+    admins_rc, admins_out, _ = run(["/usr/bin/dscl", ".", "-read", "/Groups/admin", "GroupMembership"])
+    if users_rc != 0 or admins_rc != 0:
+        return MANUAL, "Could not read both the local user UID inventory and direct admin-group membership; verify with Directory Utility or dscl."
+    accounts = []
+    for line in users_out.splitlines():
+        fields = line.split()
+        if len(fields) < 2:
+            continue
+        try:
+            uid = int(fields[-1])
+        except ValueError:
+            continue
+        if uid >= 500:
+            accounts.append((fields[0], uid))
+    admin_line = next((line.split(':', 1)[1].strip() for line in admins_out.splitlines() if line.strip().lower().startswith('groupmembership:')), None)
+    if admin_line is None:
+        return MANUAL, "The admin group response did not contain a GroupMembership attribute; nested or directory-backed membership may require separate review."
+    admin_members = sorted(set(admin_line.split()))
+    account_names = sorted(name for name, _ in accounts)
+    return INFO, (f"Local accounts with UID >= 500: {len(account_names)} ({", ".join(account_names) or "none"}). "
+                  f"Direct admin-group members: {len(admin_members)} ({", ".join(admin_members) or "none"}). "
+                  "This is a local directory snapshot only; it does not resolve nested groups, mobile/network accounts, secure-token status, or enterprise identity lifecycle.")
+
 MACOS_CHECKS = [
     Check("NET-01", "Application Firewall enabled", "Network Security", macos_firewall),
     Check("ENC-01", "FileVault disk encryption enabled", "Encryption", macos_filevault),
@@ -1362,6 +1388,7 @@ MACOS_CHECKS = [
     Check("PATCH-01", "No pending macOS software updates", "Patch Management", macos_software_update),
     Check("ACC-05", "Guest account disabled", "Access Control", macos_guest_account),
     Check("ACC-04", "Screen-lock password required", "Access Control", macos_screen_lock),
+    Check("ACC-08", "Local account and direct administrator membership inventory", "Access Control", macos_local_account_inventory),
 ]
 
 MACOS_CIS_LEVEL1_CHECKS = [
