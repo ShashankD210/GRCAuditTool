@@ -19,12 +19,12 @@ In **Settings → Rules → Rulesets**, create or update a ruleset targeting `re
 - [ ] Block force pushes and branch deletion.
 - [ ] Restrict bypass actors; avoid routine administrator bypass.
 
-Add a `CODEOWNERS` file if ownership-based review is desired. A ruleset must name the exact status-check contexts produced by the workflows; verify the context names in a successful run before requiring them.
+A `.github/CODEOWNERS` file is added in this change to route review of workflow, audit-source, and benchmark-document changes to the repository owner. This only requests ownership review; it does not enforce approval until the main-branch ruleset requires Code Owner review. A ruleset must name the exact status-check contexts produced by the workflows; verify the context names in a successful run before requiring them.
 
 ## Actions and supply-chain security
 
 - [ ] Enforce the repository policy **Require actions to be pinned to a full-length commit SHA** after the SHA-pinning PR is merged.
-- [ ] Keep Dependabot GitHub Actions updates enabled; review each update PR and preserve immutable SHA pins.
+- [ ] Keep Dependabot GitHub Actions and pip updates enabled; review each update PR and preserve immutable SHA pins. The pip update group covers the pinned Ruff, Bandit, and coverage development tools.
 - [ ] Keep `GITHUB_TOKEN` permissions read-only by default. Grant write access only to the job that requires it.
 - [ ] Review third-party action ownership, release provenance, and permissions before adoption.
 
@@ -49,3 +49,17 @@ An Environment name in a workflow does not enforce approval until its protection
 ## Release rule
 
 Do not create a version tag while any required setting above or any item in [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md) remains incomplete. No workflow or documentation change substitutes for the owner's review of repository-level controls.
+
+
+## Automation added in this change
+
+- `.github/CODEOWNERS` routes review of `.github/**`, `src/grc_audit.py`,
+  and CIS benchmark documentation to `@ShashankD210`.
+- Dependabot now checks both GitHub Actions and the pinned pip development
+  tools weekly. The three development tools are grouped to keep update PR
+  volume manageable.
+
+These files prepare the repository for stronger review and dependency hygiene,
+but they do not enable repository settings such as required reviews, required
+status checks, secret scanning, push protection, or release-environment
+approvals. Those settings still require owner action in GitHub Settings.
