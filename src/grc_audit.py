@@ -99,8 +99,8 @@ def c_architecture():
 
 def c_admin_privileges():
     if is_admin():
-        return WARN, "Audit is running with elevated/root privileges. Some checks below could only be fully verified because of this — ensure elevated access is tightly controlled."
-    return PASS, "Audit is running as a standard (non-elevated) user."
+        return INFO, "Audit is running with elevated/root privileges. Protect the execution environment and review privileged operations."
+    return INFO, "Audit is running as a standard user; some privileged checks may be incomplete and require manual verification."
 
 
 def c_open_ports_localhost():
@@ -132,21 +132,34 @@ def c_open_ports_localhost():
 
 def linux_firewall():
     if which("ufw"):
-        rc, out, _ = run("ufw status")
-        if "active" in out.lower():
+        rc, out, _ = run(["ufw", "status"])
+        status = next(
+            (line.split(":", 1)[1].strip().lower()
+             for line in out.splitlines()
+             if line.strip().lower().startswith("status:")),
+            "",
+        )
+        if rc != 0:
+            return MANUAL, f"Could not determine UFW status (exit code {rc})."
+        if status == "active":
             return PASS, "UFW firewall is active."
-        return FAIL, f"UFW is installed but not active. Output: {out or 'n/a'}"
+        if status == "inactive":
+            return FAIL, "UFW is installed but not active."
+        return MANUAL, f"Unrecognized UFW status: {status or 'not reported'}."
+
     if which("firewall-cmd"):
-        rc, out, _ = run("firewall-cmd --state")
-        if "running" in out.lower():
+        rc, out, _ = run(["firewall-cmd", "--state"])
+        state = out.strip().lower()
+        if rc == 0 and state == "running":
             return PASS, "firewalld is running."
-        return FAIL, "firewalld is installed but not running."
-    rc, out, _ = run("iptables -L -n")
+        if rc == 0 and state in ("not running", "stopped"):
+            return FAIL, "firewalld is installed but not running."
+        return MANUAL, f"Could not determine firewalld status (exit code {rc})."
+
+    rc, out, _ = run(["iptables", "-L", "-n"])
     if rc == 0 and out.strip() and "Chain INPUT (policy ACCEPT)" in out and out.count("\n") <= 2:
         return WARN, "No dedicated firewall manager (ufw/firewalld) found and iptables INPUT policy is ACCEPT with no rules."
     return MANUAL, "No supported firewall manager (ufw/firewalld) detected. Verify iptables/nftables rules manually."
-
-
 def linux_disk_encryption():
     rc, out, _ = run("lsblk -o NAME,FSTYPE")
     if rc == 0 and "crypto_LUKS" in out:
@@ -597,7 +610,6 @@ def main():
     for r in report["results"]:
         print(f"    [{r['status']:6}] {r['control_id']:9} {r['title']}")
 
-    _service_actions(report["results"])
 
     if getattr(sys, "frozen", False) and sys.stdin is not None and sys.stdin.isatty():
         try:
