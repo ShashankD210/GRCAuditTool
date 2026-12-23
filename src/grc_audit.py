@@ -783,12 +783,12 @@ def macos_cis_benchmark_metadata():
         "version": benchmark_version,
         "operating_system_version": product_version,
         "profile": "Level 1",
-        "recommendations_assessed": 16,
-        "recommendations_automated": 15,
+        "recommendations_assessed": 18,
+        "recommendations_automated": 17,
         "recommendations_manual": 1,
         "compliance_claim": False,
         "reference": "https://www.cisecurity.org/benchmark/apple_os",
-    }, "Sixteen Level 1 recommendations are represented: fifteen automated and one manual; remaining recommendations are not assessed."
+    }, "Eighteen Level 1 recommendations are represented: seventeen automated and one manual; remaining recommendations are not assessed."
 
 
 def _macos_cis_level1_check(recommendation_id, title, func, evidence_source):
@@ -955,6 +955,47 @@ def macos_cis_internet_sharing_disabled():
     if "enabled=1" in normalized or "enabled=true" in normalized:
         return FAIL, "Internet Sharing NAT is enabled."
     return MANUAL, "Internet Sharing NAT output did not contain a recognizable Enabled value."
+
+
+def macos_cis_screen_saver_interval():
+    rc, out, _ = run([
+        "/usr/bin/defaults", "-currentHost", "read",
+        "com.apple.screensaver", "idleTime"
+    ])
+    if rc != 0:
+        return MANUAL, "Could not read the current user's screen saver inactivity interval."
+    try:
+        seconds = int(out.strip())
+    except (TypeError, ValueError):
+        return MANUAL, "Screen saver idleTime was not an integer."
+    if 0 < seconds <= 900:
+        return PASS, f"Screen saver inactivity interval is {seconds} seconds (15 minutes or less)."
+    if seconds == 0 or seconds > 900:
+        return FAIL, f"Screen saver inactivity interval is {seconds} seconds; expected 1–900 seconds."
+    return MANUAL, "Screen saver inactivity interval could not be interpreted."
+
+
+def macos_cis_screen_lock_password_delay():
+    rc1, ask_password, _ = run([
+        "/usr/bin/defaults", "-currentHost", "read",
+        "com.apple.screensaver", "askForPassword"
+    ])
+    rc2, delay, _ = run([
+        "/usr/bin/defaults", "-currentHost", "read",
+        "com.apple.screensaver", "askForPasswordDelay"
+    ])
+    if rc1 != 0 or rc2 != 0:
+        return MANUAL, "Could not read both screen-lock password settings for the current user."
+    enabled = ask_password.strip().lower() in ("1", "true", "yes")
+    if not enabled:
+        return FAIL, "A password is not required after the screen saver or display turns off."
+    try:
+        seconds = int(delay.strip())
+    except (TypeError, ValueError):
+        return MANUAL, "Screen-lock password delay was not an integer."
+    if 0 <= seconds <= 5:
+        return PASS, f"A password is required after {seconds} seconds (within the CIS 0–5 second limit)."
+    return FAIL, f"Screen-lock password delay is {seconds} seconds; expected 0–5 seconds."
 
 
 def macos_cis_bluetooth_sharing_disabled():
@@ -1148,6 +1189,18 @@ MACOS_CIS_LEVEL1_CHECKS = [
         "Ensure Bluetooth Sharing Is Disabled",
         macos_cis_bluetooth_sharing_disabled,
         "defaults -currentHost read com.apple.Bluetooth PrefKeyServicesEnabled",
+    ),
+    _macos_cis_level1_check(
+        "2.11.1",
+        "Ensure Screen Saver Inactivity Interval Is 15 Minutes Or Less",
+        macos_cis_screen_saver_interval,
+        "defaults -currentHost read com.apple.screensaver idleTime",
+    ),
+    _macos_cis_level1_check(
+        "2.11.2",
+        "Ensure Password Is Required Within 5 Seconds After Screen Saver or Display Off",
+        macos_cis_screen_lock_password_delay,
+        "defaults -currentHost read askForPassword and askForPasswordDelay",
     ),
 ]
 
