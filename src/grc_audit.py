@@ -519,9 +519,22 @@ def _windows_cis_numeric_policy_check(setting, requirement, predicate):
         value = int(str(raw).strip())
     except (ValueError, TypeError):
         return MANUAL, f"Effective policy value {setting} was not numeric: {raw!r}."
-    if predicate(value):
-        return PASS, f"Observed {setting}={value}; meets Level 1 requirement: {requirement}."
-    return FAIL, f"Observed {setting}={value}; does not meet Level 1 requirement: {requirement}."
+    if not predicate(value):
+        return FAIL, f"Observed {setting}={value}; does not meet Level 1 requirement: {requirement}."
+    if setting in ("LockoutDuration", "ResetLockoutCount"):
+        other_setting = "ResetLockoutCount" if setting == "LockoutDuration" else "LockoutDuration"
+        other_raw = values.get(other_setting)
+        if other_raw is None or str(other_raw).strip() == "":
+            return MANUAL, f"Could not verify the relationship between {setting} and {other_setting}."
+        try:
+            other_value = int(str(other_raw).strip())
+        except (ValueError, TypeError):
+            return MANUAL, f"Could not interpret {other_setting}={other_raw!r}."
+        if setting == "LockoutDuration" and value < other_value:
+            return FAIL, f"Observed lockout duration {value} minutes is less than reset interval {other_value} minutes."
+        if setting == "ResetLockoutCount" and other_value < value:
+            return FAIL, f"Observed reset interval {value} minutes exceeds lockout duration {other_value} minutes."
+    return PASS, f"Observed {setting}={value}; meets Level 1 requirement: {requirement}."
 
 
 def _windows_cis_benchmark_check(recommendation_id, title, setting, requirement, predicate):
