@@ -58,6 +58,10 @@ The macOS assessor targets CIS Apple macOS 26 Tahoe Benchmark v2.0.0 Level 1. It
 
 See [CIS Apple macOS Level 1](docs/CIS-APPLE-MACOS-LEVEL1.md) for the exact recommendation IDs, evidence sources, limitations, and unassessed scope.
 
+## Deployment and distribution
+
+See the [deployment and distribution guide](docs/DEPLOYMENT.md) for CI artifacts, versioned releases, signature/checksum verification, and endpoint rollout guidance.
+
 ## Building the executable yourself
 
 PyInstaller cannot cross-compile — **you must build on the target OS**. Three
