@@ -783,12 +783,12 @@ def macos_cis_benchmark_metadata():
         "version": benchmark_version,
         "operating_system_version": product_version,
         "profile": "Level 1",
-        "recommendations_assessed": 35,
-        "recommendations_automated": 26,
+        "recommendations_assessed": 36,
+        "recommendations_automated": 27,
         "recommendations_manual": 2,
         "compliance_claim": False,
         "reference": "https://www.cisecurity.org/benchmark/apple_os",
-    }, "Thirty-five Level 1 recommendations are represented: twenty-six automated and nine manual; remaining recommendations are not assessed."
+    }, "Thirty-six Level 1 recommendations are represented: twenty-seven automated and nine manual; remaining recommendations are not assessed."
 
 
 def _macos_cis_level1_check(recommendation_id, title, func, evidence_source):
@@ -955,6 +955,27 @@ def macos_cis_internet_sharing_disabled():
     if "enabled=1" in normalized or "enabled=true" in normalized:
         return FAIL, "Internet Sharing NAT is enabled."
     return MANUAL, "Internet Sharing NAT output did not contain a recognizable Enabled value."
+
+
+def macos_cis_power_nap_disabled():
+    rc, cpu, _ = run(["/usr/sbin/sysctl", "-n", "machdep.cpu.brand_string"])
+    if rc != 0 or not cpu.strip():
+        return MANUAL, "Could not determine CPU architecture for the Intel-only Power Nap recommendation."
+    if "intel" not in cpu.lower():
+        return MANUAL, "Power Nap recommendation is Intel-only; detected non-Intel CPU, so applicability must be reviewed."
+    rc, out, _ = run(["/usr/bin/pmset", "-g", "custom"])
+    if rc != 0 or not out.strip():
+        return MANUAL, "Could not query Power Nap state across power profiles."
+    values = [
+        line.strip().split()[-1]
+        for line in out.splitlines()
+        if line.strip().lower().startswith("powernap ")
+    ]
+    if not values:
+        return MANUAL, "Power-management output did not include Power Nap values."
+    if any(value != "0" for value in values):
+        return FAIL, f"Power Nap is enabled for one or more power profiles (powernap={values})."
+    return PASS, "Power Nap is disabled in all reported power profiles."
 
 
 def macos_cis_menu_bar_control_center_manual():
@@ -1429,6 +1450,12 @@ MACOS_CIS_LEVEL1_CHECKS = [
         "Ensure Wake for Network Access Is Disabled",
         macos_cis_wake_for_network_disabled,
         "/usr/bin/pmset -g custom (all reported womp values)",
+    ),
+    _macos_cis_level1_check(
+        "2.10.2",
+        "Ensure Power Nap Is Disabled for Intel Macs",
+        macos_cis_power_nap_disabled,
+        "sysctl machdep.cpu.brand_string plus pmset -g custom (powernap across profiles)",
     ),
     _macos_cis_level1_check(
         "2.3.3.5",
