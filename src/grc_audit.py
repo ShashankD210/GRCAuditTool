@@ -756,6 +756,59 @@ WINDOWS_CHECKS = [
 # macOS checks
 # --------------------------------------------------------------------------
 
+
+def macos_cis_benchmark_metadata():
+    """Select the published Apple macOS CIS Level 1 benchmark by OS major version."""
+    rc, out, _ = run(["/usr/bin/sw_vers", "-productVersion"])
+    if rc != 0 or not out.strip():
+        return MANUAL, None, "Could not determine the macOS product version with sw_vers."
+    product_version = out.strip()
+    major = product_version.split(".", 1)[0]
+    benchmarks = {
+        "27": ("Apple macOS 27 Golden Gate", "1.0.0"),
+        "26": ("Apple macOS 26 Tahoe", "2.0.0"),
+        "15": ("Apple macOS 15.0 Sequoia", "3.0.0"),
+        "14": ("Apple macOS 14.0 Sonoma", "4.0.0"),
+    }
+    selected = benchmarks.get(major)
+    if selected is None:
+        return MANUAL, None, (
+            f"Detected macOS {product_version}; no explicitly mapped CIS benchmark "
+            "version is configured. Select and verify the benchmark manually."
+        )
+    benchmark_name, benchmark_version = selected
+    return PASS, {
+        "assessment": "partial",
+        "authority": "CIS",
+        "benchmark": f"CIS {benchmark_name} Benchmark",
+        "benchmark_family": "Apple macOS",
+        "version": benchmark_version,
+        "operating_system_version": product_version,
+        "profile": "Level 1",
+        "recommendations_assessed": 2,
+        "recommendations_automated": 2,
+        "recommendations_manual": 0,
+        "compliance_claim": False,
+        "reference": "https://www.cisecurity.org/benchmark/apple_os",
+    }, "Two Level 1 recommendations are currently assessed; remaining recommendations are not assessed."
+
+
+def _macos_cis_level1_check(recommendation_id, title, func, evidence_source):
+    return Check(
+        recommendation_id,
+        title,
+        "CIS Apple macOS Benchmark — Level 1",
+        func,
+        benchmark={
+            "authority": "CIS",
+            "benchmark_family": "Apple macOS",
+            "profile": "Level 1",
+            "recommendation_id": recommendation_id,
+            "evidence_source": evidence_source,
+        },
+    )
+
+
 def macos_firewall():
     rc, out, _ = run("/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate")
     if rc == 0 and out:
@@ -828,6 +881,22 @@ MACOS_CHECKS = [
     Check("ACC-04", "Screen-lock password required", "Access Control", macos_screen_lock),
 ]
 
+MACOS_CIS_LEVEL1_CHECKS = [
+    _macos_cis_level1_check(
+        "2.2.1",
+        "Ensure Firewall Is Enabled",
+        macos_firewall,
+        "/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate",
+    ),
+    _macos_cis_level1_check(
+        "2.6.5",
+        "Ensure Gatekeeper Is Enabled",
+        macos_gatekeeper,
+        "spctl --status",
+    ),
+]
+
+
 # --------------------------------------------------------------------------
 # Report rendering
 # --------------------------------------------------------------------------
@@ -882,7 +951,25 @@ def build_results():
                 benchmark={"authority": "CIS", "profile": "Level 1", "recommendations_assessed": 0},
             ))
     elif system == "Darwin":
-        checks = MACOS_CHECKS
+        checks = list(MACOS_CHECKS)
+        profile_status, profile, profile_detail = macos_cis_benchmark_metadata()
+        if profile_status == PASS and profile:
+            cis_benchmark_metadata = profile
+            checks.extend(MACOS_CIS_LEVEL1_CHECKS)
+        else:
+            cis_benchmark_metadata = {
+                "assessment": "manual",
+                "profile": "Level 1",
+                "detail": profile_detail,
+                "compliance_claim": False,
+            }
+            checks.append(Check(
+                "CIS-MACOS-PROFILE",
+                "Identify applicable Apple macOS CIS Benchmark version",
+                "CIS Apple macOS Benchmark — Level 1",
+                lambda: (MANUAL, profile_detail),
+                benchmark={"authority": "CIS", "profile": "Level 1", "recommendations_assessed": 0},
+            ))
     else:
         checks = []
 
