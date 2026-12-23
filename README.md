@@ -4,7 +4,7 @@ A free, cross-platform (Linux / Windows / macOS) command-line utility that runs
 a lightweight, CIS-Benchmark-aligned technical audit of the local machine and
 produces a self-contained **HTML report** and a machine-readable **JSON report**.
 
-- 100% local — no network calls, no telemetry, nothing leaves the machine.
+- Local-first — no telemetry or report uploads. Package-update checks may contact configured OS update repositories; no audit report data is transmitted.
 - Pure Python standard library — reads status from native OS tools already on
   the system (e.g. `ufw`/`firewalld`, `manage-bde`, `fdesetup`, `auditctl`,
   Windows Defender via PowerShell, etc.).
