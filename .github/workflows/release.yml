@@ -43,7 +43,7 @@ jobs:
             output: dist/windows/grc-audit-windows.exe
           - os: macos-latest
             artifact: grc-audit-macos
-            output: dist/macos/grc-audit-macos
+            output: dist/macos/grc-audit-macos.zip
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -58,6 +58,60 @@ jobs:
       - name: Build executable (macOS)
         if: matrix.os == 'macos-latest'
         run: bash build_macos.sh
+      - name: Verify macOS signing and notarization secrets
+        if: matrix.os == 'macos-latest'
+        env:
+          MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_DEVELOPER_ID_CERTIFICATE_P12_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD }}
+          MACOS_CODESIGN_IDENTITY: ${{ secrets.MACOS_DEVELOPER_ID_APPLICATION }}
+          MACOS_KEYCHAIN_PASSWORD: ${{ secrets.MACOS_KEYCHAIN_PASSWORD }}
+          MACOS_NOTARY_APPLE_ID: ${{ secrets.MACOS_NOTARY_APPLE_ID }}
+          MACOS_NOTARY_APP_PASSWORD: ${{ secrets.MACOS_NOTARY_APP_PASSWORD }}
+          MACOS_NOTARY_TEAM_ID: ${{ secrets.MACOS_NOTARY_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$MACOS_CERTIFICATE_P12_BASE64" || { echo 'Missing macOS certificate secret'; exit 1; }
+          test -n "$MACOS_CERTIFICATE_PASSWORD" || { echo 'Missing macOS certificate password'; exit 1; }
+          test -n "$MACOS_CODESIGN_IDENTITY" || { echo 'Missing Developer ID identity'; exit 1; }
+          test -n "$MACOS_KEYCHAIN_PASSWORD" || { echo 'Missing temporary keychain password'; exit 1; }
+          test -n "$MACOS_NOTARY_APPLE_ID" || { echo 'Missing Apple ID for notarization'; exit 1; }
+          test -n "$MACOS_NOTARY_APP_PASSWORD" || { echo 'Missing Apple app-specific password'; exit 1; }
+          test -n "$MACOS_NOTARY_TEAM_ID" || { echo 'Missing Apple Developer Team ID'; exit 1; }
+      - name: Import Developer ID certificate
+        if: matrix.os == 'macos-latest'
+        env:
+          MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_DEVELOPER_ID_CERTIFICATE_P12_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD }}
+          MACOS_KEYCHAIN_PASSWORD: ${{ secrets.MACOS_KEYCHAIN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          echo "$MACOS_CERTIFICATE_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/developer-id.p12"
+          security create-keychain -p "$MACOS_KEYCHAIN_PASSWORD" "$RUNNER_TEMP/build.keychain"
+          security set-keychain-settings -lut 21600 "$RUNNER_TEMP/build.keychain"
+          security unlock-keychain -p "$MACOS_KEYCHAIN_PASSWORD" "$RUNNER_TEMP/build.keychain"
+          security import "$RUNNER_TEMP/developer-id.p12" -k "$RUNNER_TEMP/build.keychain" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$MACOS_KEYCHAIN_PASSWORD" "$RUNNER_TEMP/build.keychain"
+          security list-keychains -d user -s "$RUNNER_TEMP/build.keychain" "$HOME/Library/Keychains/login.keychain-db"
+      - name: Sign, verify, and notarize macOS executable
+        if: matrix.os == 'macos-latest'
+        env:
+          MACOS_CODESIGN_IDENTITY: ${{ secrets.MACOS_DEVELOPER_ID_APPLICATION }}
+          MACOS_NOTARY_APPLE_ID: ${{ secrets.MACOS_NOTARY_APPLE_ID }}
+          MACOS_NOTARY_APP_PASSWORD: ${{ secrets.MACOS_NOTARY_APP_PASSWORD }}
+          MACOS_NOTARY_TEAM_ID: ${{ secrets.MACOS_NOTARY_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          BINARY="dist/macos/grc-audit-macos"
+          codesign --force --options runtime --timestamp --sign "$MACOS_CODESIGN_IDENTITY" "$BINARY"
+          codesign --verify --strict --verbose=2 "$BINARY"
+          ditto -c -k --sequesterRsrc --keepParent "$BINARY" "dist/macos/grc-audit-macos.zip"
+          xcrun notarytool submit "dist/macos/grc-audit-macos.zip" --apple-id "$MACOS_NOTARY_APPLE_ID" --password "$MACOS_NOTARY_APP_PASSWORD" --team-id "$MACOS_NOTARY_TEAM_ID" --wait
+          spctl --assess --type execute --verbose=4 "$BINARY"
+      - name: Remove temporary signing material
+        if: always() && matrix.os == 'macos-latest'
+        run: |
+          security delete-keychain "$RUNNER_TEMP/build.keychain" || true
+          rm -f "$RUNNER_TEMP/developer-id.p12"
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
