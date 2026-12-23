@@ -534,7 +534,7 @@ class MacOSCISLevel1Tests(unittest.TestCase):
         self.assertEqual(metadata["version"], "2.0.0")
         self.assertEqual(metadata["profile"], "Level 1")
         self.assertFalse(metadata["compliance_claim"])
-        self.assertEqual(metadata["recommendations_assessed"], 5)
+        self.assertEqual(metadata["recommendations_assessed"], 11)
 
     def test_unsupported_macos_version_requires_manual_profile_selection(self):
         with patch.object(grc_audit, "run", return_value=(0, "13.6.4", "")):
@@ -550,10 +550,11 @@ class MacOSCISLevel1Tests(unittest.TestCase):
         self.assertIsNone(metadata)
         self.assertIn("Could not determine", detail)
 
-    def test_only_two_verified_recommendations_are_registered(self):
+    def test_all_eleven_recommendations_have_level1_metadata(self):
         self.assertEqual(
             [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS],
-            ["2.2.1", "2.6.5", "2.2.2", "2.3.3.1", "2.3.3.4"],
+            ["2.2.1", "2.6.5", "2.2.2", "2.3.3.1", "2.3.3.4",
+             "1.1", "1.2", "1.3", "1.4", "1.5", "1.6"],
         )
         for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS:
             self.assertEqual(check.benchmark["profile"], "Level 1")
@@ -575,9 +576,9 @@ class MacOSCISLevel1Tests(unittest.TestCase):
 
 
 class MacOSTahoeNetworkSharingTests(unittest.TestCase):
-    def test_recommendation_registry_contains_five_verified_ids(self):
+    def test_network_sharing_recommendations_remain_registered(self):
         self.assertEqual(
-            [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS],
+            [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS[:5]],
             ["2.2.1", "2.6.5", "2.2.2", "2.3.3.1", "2.3.3.4"],
         )
 
@@ -613,6 +614,48 @@ class MacOSTahoeNetworkSharingTests(unittest.TestCase):
 
 
 
+
+
+
+class MacOSTahoeSoftwareUpdateTests(unittest.TestCase):
+    def test_update_recommendation_registry_contains_six_exact_ids(self):
+        ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
+        for recommendation_id in ("1.1", "1.2", "1.3", "1.4", "1.5", "1.6"):
+            self.assertIn(recommendation_id, ids)
+        self.assertEqual(len(ids), 11)
+
+    def test_softwareupdate_no_pending_updates_passes(self):
+        with patch.object(grc_audit, "run", return_value=(0, "No new software available.", "")):
+            self.assertEqual(grc_audit.macos_cis_software_updates_installed()[0], grc_audit.PASS)
+
+    def test_softwareupdate_pending_updates_fail(self):
+        output = "Software Update found the following new or updated software:\\n* Label: macOS Tahoe Update"
+        with patch.object(grc_audit, "run", return_value=(0, output, "")):
+            self.assertEqual(grc_audit.macos_cis_software_updates_installed()[0], grc_audit.FAIL)
+
+    def test_softwareupdate_query_error_is_manual(self):
+        with patch.object(grc_audit, "run", return_value=(1, "", "network unavailable")):
+            self.assertEqual(grc_audit.macos_cis_software_updates_installed()[0], grc_audit.MANUAL)
+
+    def test_preference_boolean_true_and_false(self):
+        with patch.object(grc_audit, "run", return_value=(0, "1", "")):
+            self.assertEqual(grc_audit._macos_preference_bool("/Library/Preferences/example", "key")[0], grc_audit.PASS)
+        with patch.object(grc_audit, "run", return_value=(0, "0", "")):
+            self.assertEqual(grc_audit._macos_preference_bool("/Library/Preferences/example", "key")[0], grc_audit.FAIL)
+
+    def test_missing_or_managed_preference_is_manual(self):
+        with patch.object(grc_audit, "run", return_value=(1, "", "not found")):
+            self.assertEqual(grc_audit.macos_cis_automatic_download_enabled()[0], grc_audit.MANUAL)
+
+    def test_security_response_requires_both_preferences(self):
+        with patch.object(grc_audit, "_macos_preference_bool", side_effect=[
+            (grc_audit.PASS, "ConfigDataInstall enabled"),
+            (grc_audit.FAIL, "CriticalUpdateInstall disabled"),
+        ]):
+            self.assertEqual(grc_audit.macos_cis_security_responses_enabled()[0], grc_audit.FAIL)
+
+    def test_deferment_remains_manual_without_effective_mdm_evidence(self):
+        self.assertEqual(grc_audit.macos_cis_update_deferment_manual()[0], grc_audit.MANUAL)
 
 if __name__ == "__main__":
     unittest.main()
