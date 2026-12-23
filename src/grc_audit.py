@@ -405,25 +405,70 @@ def windows_screen_lock():
 
 
 def windows_cis_benchmark_metadata():
-    """Identify the Windows 11 edition and its matching published CIS benchmark."""
+    """Identify the applicable Windows 11 or Windows Server 2022 CIS benchmark."""
     command = (
         "$cv = Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion'; "
+        "$cs = Get-CimInstance -ClassName Win32_ComputerSystem; "
         "[pscustomobject]@{edition_id=$cv.EditionID; product_name=$cv.ProductName; "
-        "build=[int]$cv.CurrentBuildNumber} | ConvertTo-Json -Compress"
+        "build=[int]$cv.CurrentBuildNumber; domain_role=[int]$cs.DomainRole} | ConvertTo-Json -Compress"
     )
     rc, out, _ = _powershell(command)
     if rc != 0 or not out.strip():
-        return MANUAL, None, "Could not identify Windows edition/build from the Windows version registry."
+        return MANUAL, None, "Could not identify Windows edition, build, and server role from native inventory."
     try:
         data = json.loads(out)
         edition = str(data.get("edition_id") or "").strip()
         product = str(data.get("product_name") or "").strip()
         build = int(data.get("build"))
+        domain_role = int(data.get("domain_role")) if data.get("domain_role") is not None else None
     except (ValueError, TypeError, AttributeError):
-        return MANUAL, None, "Windows edition/build inventory returned an unrecognized response."
+        return MANUAL, None, "Windows edition/build/role inventory returned an unrecognized response."
+
+    if "windows server" in product.lower():
+        if "2022" not in product or build != 20348:
+            return MANUAL, None, f"Detected {product or 'an unknown Windows Server product'} build {build}; only Windows Server 2022 build 20348 is mapped."
+        server_roles = {
+            3: "Level 1 - Member Server",
+            4: "Level 1 - Domain Controller",
+            5: "Level 1 - Domain Controller",
+        }
+        server_role = server_roles.get(domain_role)
+        if server_role is None:
+            if domain_role == 2:
+                return MANUAL, None, (
+                    "Windows Server 2022 is a standalone/workgroup server. The CIS Windows Server 2022 "
+                    "v5.1.0 benchmark is role-specific for domain-joined Member Servers and Domain Controllers; "
+                    "the separate Stand-alone benchmark v2.0.1 must be selected and assessed independently."
+                )
+            return MANUAL, None, f"Windows Server 2022 domain role {domain_role!r} is not mapped to the Member Server or Domain Controller Level 1 profile."
+        is_member_server = domain_role == 3
+        metadata = {
+            "benchmark": "CIS Microsoft Windows Server 2022 Benchmark",
+            "benchmark_family": "Microsoft Windows Server 2022",
+            "version": "5.1.0",
+            "profile": server_role,
+            "server_role": "Member Server" if is_member_server else "Domain Controller",
+            "edition_id": edition,
+            "product_name": product,
+            "build": build,
+            "domain_role": domain_role,
+            "recommendations_assessed": 11 if is_member_server else 10,
+            "recommendations_automated": 10,
+            "recommendations_manual": 1 if is_member_server else 0,
+            "assessment_scope": (
+                "Ten automated account-policy recommendations and one manual Member Server-only "
+                "recommendation are assessed; other Level 1 recommendations are not assessed."
+                if is_member_server else
+                "Ten automated shared account-policy recommendations are assessed; Member Server-only "
+                "recommendation 1.2.3 and all other Level 1 recommendations are not assessed."
+            ),
+            "compliance_claim": False,
+        }
+        return PASS, metadata, f"Selected CIS Microsoft Windows Server 2022 Benchmark v5.1.0, {server_role}."
+    
     # The registry ProductName can continue to say "Windows 10" after an in-place
     # Windows 11 upgrade; the client build number is the reliable major-version gate.
-    if build < 22000 or "windows server" in product.lower() or not product.lower().startswith("windows "):
+    if build < 22000 or not product.lower().startswith("windows "):
         return MANUAL, None, f"Detected {product or 'an unknown Windows product'} build {build}; Windows 11 benchmark is not applicable."
     enterprise_editions = {"Enterprise", "EnterpriseN", "EnterpriseS", "EnterpriseG"}
     standalone_editions = {
@@ -440,6 +485,7 @@ def windows_cis_benchmark_metadata():
         return MANUAL, None, f"Windows 11 edition {edition or 'unknown'} is not mapped to a supported CIS benchmark; select the applicable benchmark manually."
     metadata = {
         "benchmark": title,
+        "benchmark_family": "Microsoft Windows 11",
         "version": version,
         "profile": "Level 1",
         "edition_id": edition,
@@ -552,6 +598,50 @@ def _windows_cis_benchmark_check(recommendation_id, title, setting, requirement,
             "evidence_source": "secedit effective local security policy export / SAM policy registry",
         },
     )
+
+
+def _windows_server_2022_cis_check(recommendation_id, title, setting, requirement, predicate):
+    return Check(
+        recommendation_id,
+        title,
+        "CIS Microsoft Windows Server 2022 Benchmark — Level 1",
+        lambda: _windows_cis_numeric_policy_check(setting, requirement, predicate),
+        benchmark={
+            "authority": "CIS",
+            "benchmark_family": "Microsoft Windows Server 2022",
+            "profile": "Level 1",
+            "recommendation_id": recommendation_id,
+            "evidence_source": "secedit effective local security policy export / SAM policy registry",
+        },
+    )
+
+
+WINDOWS_SERVER_2022_CIS_LEVEL1_CHECKS = [
+    _windows_server_2022_cis_check("1.1.1", "Enforce password history is set to 24 or more passwords", "PasswordHistorySize", "24 or more passwords", lambda value: value >= 24),
+    _windows_server_2022_cis_check("1.1.2", "Maximum password age is 365 or fewer days, but not 0", "MaximumPasswordAge", "1–365 days", lambda value: 1 <= value <= 365),
+    _windows_server_2022_cis_check("1.1.3", "Minimum password age is 1 or more day(s)", "MinimumPasswordAge", "1 or more days", lambda value: value >= 1),
+    _windows_server_2022_cis_check("1.1.4", "Minimum password length is 14 or more characters", "MinimumPasswordLength", "14 or more characters", lambda value: value >= 14),
+    _windows_server_2022_cis_check("1.1.5", "Password complexity requirements are enabled", "PasswordComplexity", "Enabled (1)", lambda value: value == 1),
+    _windows_server_2022_cis_check("1.1.6", "Relax minimum password length limits is enabled", "RelaxMinimumPasswordLengthLimits", "Enabled (1)", lambda value: value == 1),
+    _windows_server_2022_cis_check("1.1.7", "Reversible password encryption is disabled", "ClearTextPassword", "Disabled (0)", lambda value: value == 0),
+    _windows_server_2022_cis_check("1.2.1", "Account lockout duration is 15 or more minutes", "LockoutDuration", "15 or more minutes", lambda value: value >= 15),
+    _windows_server_2022_cis_check("1.2.2", "Account lockout threshold is 5 or fewer invalid attempts, but not 0", "LockoutBadCount", "1–5 invalid attempts", lambda value: 1 <= value <= 5),
+    Check(
+        "1.2.3",
+        "Allow Administrator account lockout is enabled (Member Server only)",
+        "CIS Microsoft Windows Server 2022 Benchmark — Level 1 - Member Server",
+        lambda: (MANUAL, "Manual verification required: confirm 'Allow Administrator account lockout' is enabled in the effective Member Server security policy."),
+        benchmark={
+            "authority": "CIS",
+            "benchmark_family": "Microsoft Windows Server 2022",
+            "profile": "Level 1 - Member Server",
+            "recommendation_id": "1.2.3",
+            "applicability": "Member Server only",
+            "evidence_source": "Manual review of effective local/domain security policy",
+        },
+    ),
+    _windows_server_2022_cis_check("1.2.4", "Reset account lockout counter after 15 or more minutes", "ResetLockoutCount", "15 or more minutes", lambda value: value >= 15),
+]
 
 
 WINDOWS_CIS_LEVEL1_ACCOUNT_POLICY_CHECKS = [
@@ -724,7 +814,13 @@ def build_results():
         profile_status, profile, profile_detail = windows_cis_benchmark_metadata()
         if profile_status == PASS and profile:
             cis_benchmark_metadata = profile
-            checks.extend(WINDOWS_CIS_LEVEL1_ACCOUNT_POLICY_CHECKS)
+            if profile.get("benchmark_family") == "Microsoft Windows Server 2022":
+                server_checks = list(WINDOWS_SERVER_2022_CIS_LEVEL1_CHECKS)
+                if profile.get("server_role") == "Domain Controller":
+                    server_checks = [check for check in server_checks if check.control_id != "1.2.3"]
+                checks.extend(server_checks)
+            else:
+                checks.extend(WINDOWS_CIS_LEVEL1_ACCOUNT_POLICY_CHECKS)
         else:
             cis_benchmark_metadata = {
                 "assessment": "manual",
@@ -733,9 +829,9 @@ def build_results():
                 "compliance_claim": False,
             }
             checks.append(Check(
-                "CIS-WIN11-PROFILE",
-                "Identify applicable Windows 11 CIS Benchmark edition",
-                "CIS Windows 11 Benchmark — Level 1",
+                "CIS-WINDOWS-PROFILE",
+                "Identify applicable Windows CIS Benchmark edition and server role",
+                "CIS Windows Benchmark — Level 1",
                 lambda: (MANUAL, profile_detail),
                 benchmark={"authority": "CIS", "profile": "Level 1", "recommendations_assessed": 0},
             ))

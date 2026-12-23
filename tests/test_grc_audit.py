@@ -275,6 +275,90 @@ class Windows11CISLevel1Tests(unittest.TestCase):
         self.assertEqual(report["framework_metadata"]["cis_benchmarks"]["version"], "5.1.1")
 
 
+class WindowsServer2022CISLevel1Tests(unittest.TestCase):
+    def _inventory(self, product="Windows Server 2022 Datacenter", build=20348, domain_role=3):
+        return {
+            "edition_id": "ServerDatacenter",
+            "product_name": product,
+            "build": build,
+            "domain_role": domain_role,
+        }
+
+    def test_member_server_selects_server_2022_level1_member_profile(self):
+        with patch.object(grc_audit, "_powershell", return_value=(0, __import__("json").dumps(self._inventory(domain_role=3)), "")):
+            status, metadata, detail = grc_audit.windows_cis_benchmark_metadata()
+        self.assertEqual(status, grc_audit.PASS)
+        self.assertEqual(metadata["benchmark"], "CIS Microsoft Windows Server 2022 Benchmark")
+        self.assertEqual(metadata["version"], "5.1.0")
+        self.assertEqual(metadata["profile"], "Level 1 - Member Server")
+        self.assertEqual(metadata["recommendations_assessed"], 11)
+        self.assertEqual(metadata["recommendations_automated"], 10)
+        self.assertEqual(metadata["recommendations_manual"], 1)
+        self.assertFalse(metadata["compliance_claim"])
+        self.assertIn("Member Server", detail)
+
+    def test_primary_and_backup_domain_controllers_select_dc_profile(self):
+        for domain_role in (4, 5):
+            with patch.object(grc_audit, "_powershell", return_value=(0, __import__("json").dumps(self._inventory(domain_role=domain_role)), "")):
+                status, metadata, _ = grc_audit.windows_cis_benchmark_metadata()
+            self.assertEqual(status, grc_audit.PASS)
+            self.assertEqual(metadata["profile"], "Level 1 - Domain Controller")
+            self.assertEqual(metadata["recommendations_assessed"], 10)
+            self.assertEqual(metadata["recommendations_manual"], 0)
+
+    def test_standalone_server_is_not_misclassified_as_member_server(self):
+        with patch.object(grc_audit, "_powershell", return_value=(0, __import__("json").dumps(self._inventory(domain_role=2)), "")):
+            status, metadata, detail = grc_audit.windows_cis_benchmark_metadata()
+        self.assertEqual(status, grc_audit.MANUAL)
+        self.assertIsNone(metadata)
+        self.assertIn("Stand-alone benchmark v2.0.1", detail)
+
+    def test_other_server_versions_are_not_assessed_as_server_2022(self):
+        for product, build in (("Windows Server 2019 Datacenter", 17763), ("Windows Server 2025 Datacenter", 26100)):
+            with patch.object(grc_audit, "_powershell", return_value=(0, __import__("json").dumps(self._inventory(product=product, build=build)), "")):
+                status, metadata, detail = grc_audit.windows_cis_benchmark_metadata()
+            self.assertEqual(status, grc_audit.MANUAL)
+            self.assertIsNone(metadata)
+            self.assertIn("only Windows Server 2022 build 20348", detail)
+
+    def test_unrecognized_server_role_requires_manual_selection(self):
+        with patch.object(grc_audit, "_powershell", return_value=(0, __import__("json").dumps(self._inventory(domain_role=1)), "")):
+            status, metadata, detail = grc_audit.windows_cis_benchmark_metadata()
+        self.assertEqual(status, grc_audit.MANUAL)
+        self.assertIsNone(metadata)
+        self.assertIn("not mapped", detail)
+
+    def test_server_account_policy_recommendations_have_stable_ids(self):
+        expected = ["1.1.1", "1.1.2", "1.1.3", "1.1.4", "1.1.5", "1.1.6", "1.1.7", "1.2.1", "1.2.2", "1.2.3", "1.2.4"]
+        self.assertEqual([check.control_id for check in grc_audit.WINDOWS_SERVER_2022_CIS_LEVEL1_CHECKS], expected)
+        self.assertEqual(
+            [check.control_id for check in grc_audit.WINDOWS_SERVER_2022_CIS_LEVEL1_CHECKS if check.control_id != "1.2.3"],
+            expected[:9] + [expected[-1]],
+        )
+        admin_lockout = next(check for check in grc_audit.WINDOWS_SERVER_2022_CIS_LEVEL1_CHECKS if check.control_id == "1.2.3")
+        result = admin_lockout.run()
+        self.assertEqual(result["status"], grc_audit.MANUAL)
+        self.assertEqual(result["benchmark"]["applicability"], "Member Server only")
+
+    def test_server_benchmark_policy_results_use_server_family_metadata(self):
+        values = {
+            "PasswordHistorySize": "24",
+            "MaximumPasswordAge": "90",
+            "MinimumPasswordAge": "1",
+            "MinimumPasswordLength": "14",
+            "PasswordComplexity": "1",
+            "RelaxMinimumPasswordLengthLimits": 1,
+            "ClearTextPassword": "0",
+            "LockoutDuration": "30",
+            "LockoutBadCount": "5",
+            "ResetLockoutCount": "30",
+        }
+        with patch.object(grc_audit, "_windows_cis_account_policy_snapshot", return_value=(values, "")):
+            results = [check.run() for check in grc_audit.WINDOWS_SERVER_2022_CIS_LEVEL1_CHECKS if check.control_id != "1.2.3"]
+        self.assertTrue(all(result["status"] == grc_audit.PASS for result in results))
+        self.assertTrue(all(result["benchmark"]["benchmark_family"] == "Microsoft Windows Server 2022" for result in results))
+
+
 class WindowsBitLockerTests(unittest.TestCase):
     @patch.object(grc_audit, "_powershell", return_value=(0, '[{"MountPoint":"C:","VolumeType":"OperatingSystem","VolumeStatus":"FullyEncrypted","ProtectionStatus":"On"},{"MountPoint":"D:","VolumeType":"FixedData","VolumeStatus":"FullyEncrypted","ProtectionStatus":"On"}]', ""))
     def test_all_fixed_volumes_encrypted_and_protected(self, _powershell):
