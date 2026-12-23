@@ -54,7 +54,7 @@ Windows 11 and Windows Server 2022 have separate benchmark mappings. The Windows
 
 ## CIS Apple macOS Level 1 (partial implementation)
 
-The macOS assessor currently targets CIS Apple macOS 26 Tahoe Benchmark v2.0.0 Level 1 and evaluates recommendations 1.1–1.5 for Apple software updates, 2.2.1 (firewall), 2.2.2 (stealth mode), 2.3.3.1 (Screen Sharing), 2.3.3.2 (File Sharing), 2.3.3.3 (Printer Sharing), 2.3.3.4 (Remote Login), 2.3.3.6 (Remote Apple Events), 2.3.3.7 (Internet Sharing), 2.3.3.10 (Bluetooth Sharing), and 2.6.5 (Gatekeeper); recommendation 1.6 (update deferment) is represented as MANUAL pending effective MDM/DDM evidence. Other macOS releases and all remaining Level 1 recommendations require manual assessment.
+The macOS assessor currently targets CIS Apple macOS 26 Tahoe Benchmark v2.0.0 Level 1 and evaluates recommendations 1.1–1.5 for Apple software updates, 2.2.1 (firewall), 2.2.2 (stealth mode), 2.3.3.1 (Screen Sharing), 2.3.3.2 (File Sharing), 2.3.3.3 (Printer Sharing), 2.3.3.4 (Remote Login), 2.3.3.6 (Remote Apple Events), 2.3.3.7 (Internet Sharing), 2.3.3.10 (Bluetooth Sharing), and 2.6.5 (Gatekeeper), 2.11.1 (screen saver interval), and 2.11.2 (screen-lock password delay); recommendation 1.6 (update deferment) is represented as MANUAL pending effective MDM/DDM evidence. Other macOS releases and all remaining Level 1 recommendations require manual assessment.
 See [CIS Apple macOS Level 1](docs/CIS-APPLE-MACOS-LEVEL1.md) for exact scope
 and limitations. This is not a CIS compliance claim.
 
