@@ -534,7 +534,7 @@ class MacOSCISLevel1Tests(unittest.TestCase):
         self.assertEqual(metadata["version"], "2.0.0")
         self.assertEqual(metadata["profile"], "Level 1")
         self.assertFalse(metadata["compliance_claim"])
-        self.assertEqual(metadata["recommendations_assessed"], 18)
+        self.assertEqual(metadata["recommendations_assessed"], 22)
 
     def test_unsupported_macos_version_requires_manual_profile_selection(self):
         with patch.object(grc_audit, "run", return_value=(0, "13.6.4", "")):
@@ -550,11 +550,11 @@ class MacOSCISLevel1Tests(unittest.TestCase):
         self.assertIsNone(metadata)
         self.assertIn("Could not determine", detail)
 
-    def test_all_eighteen_recommendations_have_level1_metadata(self):
+    def test_all_twenty_two_recommendations_have_level1_metadata(self):
         self.assertEqual(
             [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS],
             ["2.2.1", "2.6.5", "2.2.2", "2.3.3.1", "2.3.3.4",
-             "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "2.3.3.2", "2.3.3.3", "2.3.3.6", "2.3.3.7", "2.3.3.10", "2.11.1", "2.11.2"],
+             "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "2.3.3.2", "2.3.3.3", "2.3.3.6", "2.3.3.7", "2.3.3.10", "2.11.1", "2.11.2", "2.11.3", "2.11.4", "2.11.5", "2.12.1"],
         )
         for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS:
             self.assertEqual(check.benchmark["profile"], "Level 1")
@@ -622,7 +622,7 @@ class MacOSTahoeSoftwareUpdateTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         for recommendation_id in ("1.1", "1.2", "1.3", "1.4", "1.5", "1.6"):
             self.assertIn(recommendation_id, ids)
-        self.assertEqual(len(ids), 18)
+        self.assertEqual(len(ids), 22)
 
     def test_softwareupdate_no_pending_updates_passes(self):
         with patch.object(grc_audit, "run", return_value=(0, "No new software available.", "")):
@@ -748,6 +748,43 @@ class MacOSTahoeScreenLockTests(unittest.TestCase):
             (0, "1", ""), (1, "", "not found")
         ]):
             self.assertEqual(grc_audit.macos_cis_screen_lock_password_delay()[0], grc_audit.MANUAL)
+
+
+
+class MacOSTahoeLoginPolicyTests(unittest.TestCase):
+    def test_login_policy_recommendations_are_registered(self):
+        ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
+        for recommendation_id in ("2.11.3", "2.11.4", "2.11.5", "2.12.1"):
+            self.assertIn(recommendation_id, ids)
+        self.assertEqual(len(ids), 22)
+
+    def test_login_banner_remains_manual_even_when_text_is_present(self):
+        with patch.object(grc_audit, "run", return_value=(0, "Authorized use only.", "")):
+            self.assertEqual(grc_audit.macos_cis_login_banner_manual()[0], grc_audit.MANUAL)
+        with patch.object(grc_audit, "run", return_value=(1, "", "not found")):
+            self.assertEqual(grc_audit.macos_cis_login_banner_manual()[0], grc_audit.MANUAL)
+
+    def test_login_window_fullname_uses_effective_preference(self):
+        with patch.object(grc_audit, "run", return_value=(0, "1", "")):
+            self.assertEqual(grc_audit.macos_cis_login_window_fullname()[0], grc_audit.PASS)
+        with patch.object(grc_audit, "run", return_value=(0, "0", "")):
+            self.assertEqual(grc_audit.macos_cis_login_window_fullname()[0], grc_audit.FAIL)
+
+    def test_password_hint_setting_zero_passes_nonzero_fails(self):
+        with patch.object(grc_audit, "run", return_value=(0, "0", "")):
+            self.assertEqual(grc_audit.macos_cis_password_hints_disabled()[0], grc_audit.PASS)
+        with patch.object(grc_audit, "run", return_value=(0, "3", "")):
+            self.assertEqual(grc_audit.macos_cis_password_hints_disabled()[0], grc_audit.FAIL)
+        with patch.object(grc_audit, "run", return_value=(1, "", "not found")):
+            self.assertEqual(grc_audit.macos_cis_password_hints_disabled()[0], grc_audit.MANUAL)
+
+    def test_user_password_hint_inventory_pass_fail_and_error(self):
+        with patch.object(grc_audit, "run", return_value=(0, "", "")):
+            self.assertEqual(grc_audit.macos_cis_user_password_hints_absent()[0], grc_audit.PASS)
+        with patch.object(grc_audit, "run", return_value=(0, "alice: hint", "")):
+            self.assertEqual(grc_audit.macos_cis_user_password_hints_absent()[0], grc_audit.FAIL)
+        with patch.object(grc_audit, "run", return_value=(1, "", "permission denied")):
+            self.assertEqual(grc_audit.macos_cis_user_password_hints_absent()[0], grc_audit.MANUAL)
 
 if __name__ == "__main__":
     unittest.main()
