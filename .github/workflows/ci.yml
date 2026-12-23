@@ -23,8 +23,8 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
         python-version: ["3.10", "3.13"]
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
       - name: Compile source
@@ -54,8 +54,8 @@ jobs:
             artifact: grc-audit-macos
             output: dist/macos/grc-audit-macos
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - name: Build executable (Linux)
@@ -87,7 +87,7 @@ jobs:
           ./dist/macos/grc-audit-macos --json-only --out smoke
           python -c "import glob,json; p=glob.glob('smoke/*.json'); assert len(p)==1; d=json.load(open(p[0], encoding='utf-8')); assert d['version']=='1.1.1' and d['results']; print('macOS binary smoke test passed')"
       - name: Upload executable
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.artifact }}
           path: ${{ matrix.output }}
