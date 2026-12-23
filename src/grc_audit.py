@@ -859,7 +859,7 @@ def _macos_preference_bool(domain_path, key):
 def macos_cis_software_updates_installed():
     """CIS 1.1: report whether Apple currently offers pending software updates."""
     rc, out, err = run(["/usr/sbin/softwareupdate", "-l"], timeout=45)
-    evidence = (out + "\\n" + err).lower()
+    evidence = (out + "\n" + err).lower()
     if rc != 0:
         return MANUAL, "Could not query Apple's Software Update service; check network access and permissions."
     if "no new software available" in evidence or "no updates are available" in evidence:
