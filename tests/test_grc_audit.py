@@ -664,7 +664,7 @@ class MacOSTahoeSharingServiceTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         for recommendation_id in ("2.3.3.2", "2.3.3.3", "2.3.3.6", "2.3.3.7", "2.3.3.10"):
             self.assertIn(recommendation_id, ids)
-        self.assertEqual(len(ids), 16)
+        self.assertEqual(len(ids), 18)
 
     def test_file_sharing_launchd_disabled_passes_enabled_fails_missing_manual(self):
         with patch.object(grc_audit, "run", return_value=(0, '"com.apple.smbd" => disabled', "")):
