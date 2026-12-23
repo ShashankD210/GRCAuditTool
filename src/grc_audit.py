@@ -28,7 +28,7 @@ import socket
 import subprocess
 import sys
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 # --------------------------------------------------------------------------
 # Helpers
@@ -616,64 +616,6 @@ def main():
             input("\nPress Enter to exit...")
         except Exception:
             pass
-
-
-def _service_actions(results):
-    system = platform.system()
-    if system != "Linux":
-        return
-
-    actions = []
-
-    def add(service, cmd_start, reason):
-        rc_start, out_start, err_start = run(cmd_start, timeout=15)
-        actions.append((service, cmd_start, reason, rc_start, out_start, err_start))
-
-    for r in results:
-        cid = r["control_id"]
-        status = r["status"]
-        detail = r["detail"]
-
-        if cid == "NET-01" and status == FAIL:
-            if which("ufw") and ("installed but not active" in detail or "inactive" in detail.lower()):
-                add("UFW", "ufw enable", "UFW is installed but not active")
-            elif which("firewall-cmd") and "not running" in detail:
-                add("firewalld", "firewall-cmd --reload", "firewalld is installed but not running")
-
-        if cid == "LOG-01" and status in (WARN, FAIL):
-            if "auditd" in detail.lower() and which("auditctl"):
-                add("auditd", "systemctl start auditd", "auditd is not active")
-
-    if not actions:
-        return
-
-    if not sys.stdin or not sys.stdin.isatty():
-        return
-
-    print("\n[!] The following services have issues and may need to be started:")
-    for service, _, reason, _, _, _ in actions:
-        print(f"    - {service}: {reason}")
-
-    try:
-        ans = input("Do you want to start these services now? [y/N]: ").strip().lower()
-    except Exception:
-        return
-
-    if ans not in ("y", "yes"):
-        print("[i] No services will be started.")
-        return
-
-    print("[>] Attempting to start services...")
-    for service, cmd, _, _, _, _ in actions:
-        if not is_admin():
-            print(f"    [-] {service}: elevated privileges required (run with sudo)")
-            continue
-        rc, out, err = run(cmd, timeout=15)
-        if rc == 0:
-            print(f"    [+] {service}: started successfully")
-        else:
-            msg = err or out
-            print(f"    [-] {service}: failed to start (exit {rc}). {msg}")
 
 
 if __name__ == "__main__":
