@@ -4,7 +4,7 @@ GRC Audit Tool (Open Source)
 =============================
 A cross-platform (Linux / Windows / macOS) local system audit utility that
 performs a lightweight Governance, Risk & Compliance style technical check
-against common CIS-Benchmark-aligned controls, using only the Python
+using indicative CIS Controls v8.1 and NIST CSF 2.0 crosswalks, using only the Python
 standard library plus native OS command-line utilities that ship with the
 operating system (or common open-source packages such as ufw/firewalld,
 auditd, etc.). No telemetry or report uploads occur; selected package-update checks may contact configured OS update repositories.
@@ -28,7 +28,7 @@ import socket
 import subprocess
 import sys
 
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 
 # --------------------------------------------------------------------------
 # Helpers
@@ -63,18 +63,18 @@ def is_admin():
 PASS, WARN, FAIL, INFO, MANUAL = "PASS", "WARN", "FAIL", "INFO", "MANUAL"
 # Indicative crosswalks only; these are not certification or complete benchmark mappings.
 CONTROL_MAPPINGS = {
-    "NET-01": {"cis_controls_v8_1": ["4.4", "4.5"], "nist_csf_2_0": ["PR.IR-01"], "rationale": "Firewall mapping is conditional: CIS 4.4 applies to servers and 4.5 to end-user devices; select the applicable asset class."},
-    "ENC-01": {"cis_controls_v8_1": ["3.6"], "nist_csf_2_0": ["PR.DS-01"], "rationale": "Encryption at rest supports protection of stored data."},
-    "LOG-01": {"cis_controls_v8_1": ["8.2"], "nist_csf_2_0": ["DE.CM-01"], "rationale": "Audit logging supports security-event monitoring."},
-    "PATCH-01": {"cis_controls_v8_1": ["7.3"], "nist_csf_2_0": ["PR.PS-02"], "rationale": "Operating-system update status supports software maintenance."},
-    "ACC-06": {"cis_controls_v8_1": [], "nist_csf_2_0": ["PR.AA-05"], "rationale": "Restricting remote privileged login supports access-permission management."},
-    "ACC-07": {"cis_controls_v8_1": [], "nist_csf_2_0": ["PR.AA-01"], "rationale": "Password aging configuration is a limited credential-policy indicator."},
-    "ACC-03": {"cis_controls_v8_1": ["5.1", "6.8"], "nist_csf_2_0": ["PR.AA-05"], "rationale": "Privileged-account inventory and review support access governance."},
-    "ACC-04": {"cis_controls_v8_1": ["4.3"], "nist_csf_2_0": ["PR.AA-05"], "rationale": "Automatic session locking reduces unattended-session exposure."},
-    "ACC-05": {"cis_controls_v8_1": ["4.7"], "nist_csf_2_0": ["PR.AA-01"], "rationale": "Guest-account state is an indicator for management of default accounts."},
-    "EPP-01": {"cis_controls_v8_1": ["10.1"], "nist_csf_2_0": ["PR.PS-01"], "rationale": "Endpoint malware protection supports platform protection."},
-    "EPP-02": {"cis_controls_v8_1": ["10.5"], "nist_csf_2_0": ["PR.PS-01"], "rationale": "Gatekeeper and SIP are examples of anti-exploitation/platform integrity features."},
-    "NET-02": {"cis_controls_v8_1": [], "nist_csf_2_0": ["PR.IR-01"], "rationale": "Loopback reachability is a narrow service-exposure indicator and does not establish that a service is unnecessary."},
+    "NET-01": {"mapping_status": "conditional", "cis_controls_v8_1": [], "cis_controls_v8_1_candidates": ["4.4", "4.5"], "nist_csf_2_0": ["PR.IR-01"], "rationale": "Select CIS 4.4 for servers or 4.5 for end-user devices. The tool does not classify asset role or validate the complete default-deny rule set."},
+    "ENC-01": {"mapping_status": "conditional", "cis_controls_v8_1": ["3.6"], "nist_csf_2_0": ["PR.DS-01"], "rationale": "CIS 3.6 is scoped to end-user devices containing sensitive data. Device role, sensitive-data presence, and all-volume coverage are not established by every platform check."},
+    "LOG-01": {"mapping_status": "partial", "cis_controls_v8_1": ["8.2"], "nist_csf_2_0": ["PR.PS-04"], "rationale": "An enabled local audit subsystem is partial evidence for log generation; it does not verify rule coverage, forwarding, monitoring, or retention."},
+    "PATCH-01": {"mapping_status": "partial", "cis_controls_v8_1": ["7.3"], "nist_csf_2_0": ["PR.PS-02"], "rationale": "Update availability/history is a limited patch-management indicator; it does not establish patch-age thresholds, all-software coverage, or deployment SLAs."},
+    "ACC-06": {"mapping_status": "indicative", "cis_controls_v8_1": [], "nist_csf_2_0": ["PR.AA-05"], "rationale": "Restricting SSH root login is one access-permission safeguard; it does not prove organization-wide authorization review."},
+    "ACC-07": {"mapping_status": "indicative", "cis_controls_v8_1": [], "nist_csf_2_0": ["PR.AA-01"], "rationale": "Local password-aging settings are a limited credential-management indicator and do not assess MFA, password uniqueness, or identity lifecycle."},
+    "ACC-03": {"mapping_status": "partial", "cis_controls_v8_1": [], "nist_csf_2_0": ["PR.AA-05"], "rationale": "Local privileged-group enumeration is evidence input only; it does not verify enterprise account inventory, role design, approval, or periodic review."},
+    "ACC-04": {"mapping_status": "partial", "cis_controls_v8_1": ["4.3"], "nist_csf_2_0": ["PR.PS-01"], "rationale": "Session-lock settings are a secure-configuration indicator; this check does not consistently verify effective policy or inactivity timeout on every platform."},
+    "ACC-05": {"mapping_status": "partial", "cis_controls_v8_1": ["4.7"], "nist_csf_2_0": ["PR.AA-01"], "rationale": "Guest-account state is one default-account indicator; other vendor/default accounts are not inventoried."},
+    "EPP-01": {"mapping_status": "partial", "cis_controls_v8_1": ["10.1"], "nist_csf_2_0": ["PR.PS-01"], "rationale": "The check inspects a platform-native anti-malware status signal; it does not establish enterprise-wide deployment, central management, or update health."},
+    "EPP-02": {"mapping_status": "partial", "cis_controls_v8_1": ["10.5"], "nist_csf_2_0": ["PR.PS-01"], "rationale": "Gatekeeper and SIP are platform anti-exploitation/integrity indicators; this does not evaluate every applicable exploit-mitigation feature."},
+    "NET-02": {"mapping_status": "none", "cis_controls_v8_1": [], "nist_csf_2_0": [], "rationale": "Loopback-only port reachability is diagnostic context; it is not sufficient evidence for a CIS safeguard or NIST CSF outcome."},
 }
 
 
@@ -89,7 +89,9 @@ class Check:
         try:
             status, detail = self.func()
         except Exception as e:
-            status, detail = INFO, f"Check could not run: {e}"
+            status, detail = MANUAL, f"Check could not run; manual verification is required: {e}"
+        if status not in (PASS, WARN, FAIL, INFO, MANUAL):
+            status, detail = MANUAL, f"Check returned an unsupported status; manual verification is required: {status!r}"
         return {
             "control_id": self.control_id,
             "title": self.title,
@@ -186,13 +188,20 @@ def linux_disk_encryption():
 def linux_auditd():
     if which("auditctl"):
         rc, out, _ = run("auditctl -s")
-        if "enabled 1" in out.replace("\n", " "):
-            return PASS, "Linux Audit Framework (auditd) is enabled."
-        return WARN, "auditd is installed but may not be enabled."
+        if rc != 0:
+            return MANUAL, "Could not query Linux Audit status; permissions or audit subsystem state may prevent verification."
+        normalized = out.replace("\\n", " ")
+        if "enabled 1" in normalized:
+            return PASS, "Linux Audit Framework reports enabled. Rule coverage, forwarding, monitoring, and retention are not verified."
+        if "enabled 0" in normalized:
+            return WARN, "Linux Audit Framework reports disabled."
+        return MANUAL, "Linux Audit status output was not recognized; verify audit configuration manually."
     rc, out, _ = run("systemctl is-active auditd")
     if rc == 0 and out.strip() == "active":
-        return PASS, "auditd service is active."
-    return FAIL, "auditd (Linux Audit Framework) does not appear to be installed or active."
+        return PASS, "auditd service is active. Rule coverage, forwarding, monitoring, and retention are not verified."
+    if rc == 3 or out.strip() in ("inactive", "failed"):
+        return FAIL, "auditd service is not active."
+    return MANUAL, "Could not determine auditd service status; verify manually."
 
 
 def linux_updates_pending():
@@ -264,11 +273,11 @@ def linux_wheel_sudo_members():
 LINUX_CHECKS = [
     Check("NET-01", "Host-based firewall is active", "Network Security", linux_firewall),
     Check("ENC-01", "Disk encryption (LUKS) in use", "Encryption", linux_disk_encryption),
-    Check("LOG-01", "Audit logging (auditd) enabled", "Logging & Auditing", linux_auditd),
+    Check("LOG-01", "Linux audit subsystem enabled", "Logging & Auditing", linux_auditd),
     Check("PATCH-01", "OS package updates are current", "Patch Management", linux_updates_pending),
     Check("ACC-06", "SSH root login restricted", "Access Control", linux_root_login_ssh),
     Check("ACC-07", "Password aging policy configured", "Access Control", linux_password_aging),
-    Check("ACC-03", "Privileged group membership reviewed", "Access Control", linux_wheel_sudo_members),
+    Check("ACC-03", "Privileged group membership enumerated", "Access Control", linux_wheel_sudo_members),
 ]
 
 # --------------------------------------------------------------------------
@@ -380,8 +389,8 @@ WINDOWS_CHECKS = [
     Check("EPP-01", "Windows Defender antivirus enabled", "Endpoint Protection", windows_defender),
     Check("PATCH-01", "Recent OS update history available", "Patch Management", windows_updates),
     Check("ACC-05", "Built-in Guest account disabled", "Access Control", windows_guest_account),
-    Check("ACC-03", "Local Administrators group reviewed", "Access Control", windows_admin_group),
-    Check("ACC-04", "Screen-lock timeout configured", "Access Control", windows_screen_lock),
+    Check("ACC-03", "Local Administrators group enumerated", "Access Control", windows_admin_group),
+    Check("ACC-04", "Current-user screen-lock timeout value", "Access Control", windows_screen_lock),
 ]
 
 # --------------------------------------------------------------------------
