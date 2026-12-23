@@ -21,7 +21,7 @@ class ReportEvidenceTraceabilityTests(unittest.TestCase):
 
     def test_html_report_renders_and_escapes_evidence_metadata(self):
         report = {
-            "hostname": "trace-host", "platform": "Linux", "score_percent": None,
+            "hostname": "trace-host", "platform": "Linux", "generated_utc": "2026-12-23T12:00:00+00:00", "version": grc_audit.VERSION, "score_percent": None,
             "assessment_coverage_percent": 0,
             "status_counts": {"PASS": 0, "WARN": 0, "FAIL": 0, "INFO": 1, "MANUAL": 0},
             "framework_metadata": {"cis_benchmarks": {"assessment": "not_applicable"}},
