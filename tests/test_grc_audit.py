@@ -534,7 +534,7 @@ class MacOSCISLevel1Tests(unittest.TestCase):
         self.assertEqual(metadata["version"], "2.0.0")
         self.assertEqual(metadata["profile"], "Level 1")
         self.assertFalse(metadata["compliance_claim"])
-        self.assertEqual(metadata["recommendations_assessed"], 16)
+        self.assertEqual(metadata["recommendations_assessed"], 18)
 
     def test_unsupported_macos_version_requires_manual_profile_selection(self):
         with patch.object(grc_audit, "run", return_value=(0, "13.6.4", "")):
@@ -550,11 +550,11 @@ class MacOSCISLevel1Tests(unittest.TestCase):
         self.assertIsNone(metadata)
         self.assertIn("Could not determine", detail)
 
-    def test_all_eleven_recommendations_have_level1_metadata(self):
+    def test_all_eighteen_recommendations_have_level1_metadata(self):
         self.assertEqual(
             [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS],
             ["2.2.1", "2.6.5", "2.2.2", "2.3.3.1", "2.3.3.4",
-             "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "2.3.3.2", "2.3.3.3", "2.3.3.6", "2.3.3.7", "2.3.3.10"],
+             "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "2.3.3.2", "2.3.3.3", "2.3.3.6", "2.3.3.7", "2.3.3.10", "2.11.1", "2.11.2"],
         )
         for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS:
             self.assertEqual(check.benchmark["profile"], "Level 1")
@@ -622,7 +622,7 @@ class MacOSTahoeSoftwareUpdateTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         for recommendation_id in ("1.1", "1.2", "1.3", "1.4", "1.5", "1.6"):
             self.assertIn(recommendation_id, ids)
-        self.assertEqual(len(ids), 16)
+        self.assertEqual(len(ids), 18)
 
     def test_softwareupdate_no_pending_updates_passes(self):
         with patch.object(grc_audit, "run", return_value=(0, "No new software available.", "")):
@@ -703,6 +703,51 @@ class MacOSTahoeSharingServiceTests(unittest.TestCase):
             self.assertEqual(grc_audit.macos_cis_bluetooth_sharing_disabled()[0], grc_audit.FAIL)
         with patch.object(grc_audit, "run", return_value=(1, "", "not found")):
             self.assertEqual(grc_audit.macos_cis_bluetooth_sharing_disabled()[0], grc_audit.MANUAL)
+
+
+
+class MacOSTahoeScreenLockTests(unittest.TestCase):
+    def test_screen_lock_recommendations_are_registered(self):
+        ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
+        self.assertIn("2.11.1", ids)
+        self.assertIn("2.11.2", ids)
+        self.assertEqual(len(ids), 18)
+
+    def test_screen_saver_interval_threshold(self):
+        with patch.object(grc_audit, "run", return_value=(0, "900", "")):
+            self.assertEqual(grc_audit.macos_cis_screen_saver_interval()[0], grc_audit.PASS)
+        with patch.object(grc_audit, "run", return_value=(0, "901", "")):
+            self.assertEqual(grc_audit.macos_cis_screen_saver_interval()[0], grc_audit.FAIL)
+        with patch.object(grc_audit, "run", return_value=(0, "0", "")):
+            self.assertEqual(grc_audit.macos_cis_screen_saver_interval()[0], grc_audit.FAIL)
+
+    def test_screen_saver_interval_missing_or_invalid_is_manual(self):
+        with patch.object(grc_audit, "run", return_value=(1, "", "not found")):
+            self.assertEqual(grc_audit.macos_cis_screen_saver_interval()[0], grc_audit.MANUAL)
+        with patch.object(grc_audit, "run", return_value=(0, "unknown", "")):
+            self.assertEqual(grc_audit.macos_cis_screen_saver_interval()[0], grc_audit.MANUAL)
+
+    def test_screen_lock_password_enabled_and_delay_within_limit_passes(self):
+        with patch.object(grc_audit, "run", side_effect=[
+            (0, "1", ""), (0, "5", "")
+        ]):
+            self.assertEqual(grc_audit.macos_cis_screen_lock_password_delay()[0], grc_audit.PASS)
+
+    def test_screen_lock_password_disabled_or_long_delay_fails(self):
+        with patch.object(grc_audit, "run", side_effect=[
+            (0, "0", ""), (0, "0", "")
+        ]):
+            self.assertEqual(grc_audit.macos_cis_screen_lock_password_delay()[0], grc_audit.FAIL)
+        with patch.object(grc_audit, "run", side_effect=[
+            (0, "1", ""), (0, "6", "")
+        ]):
+            self.assertEqual(grc_audit.macos_cis_screen_lock_password_delay()[0], grc_audit.FAIL)
+
+    def test_screen_lock_query_failure_is_manual(self):
+        with patch.object(grc_audit, "run", side_effect=[
+            (0, "1", ""), (1, "", "not found")
+        ]):
+            self.assertEqual(grc_audit.macos_cis_screen_lock_password_delay()[0], grc_audit.MANUAL)
 
 if __name__ == "__main__":
     unittest.main()
