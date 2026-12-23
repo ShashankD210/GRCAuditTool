@@ -524,3 +524,62 @@ class LinuxAuditTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+class MacOSCISLevel1Tests(unittest.TestCase):
+    def test_supported_macos_versions_select_published_level1_benchmarks(self):
+        cases = [
+            ("27.0", "CIS Apple macOS 27 Golden Gate Benchmark", "1.0.0"),
+            ("26.1", "CIS Apple macOS 26 Tahoe Benchmark", "2.0.0"),
+            ("15.7.2", "CIS Apple macOS 15.0 Sequoia Benchmark", "3.0.0"),
+            ("14.8.1", "CIS Apple macOS 14.0 Sonoma Benchmark", "4.0.0"),
+        ]
+        for os_version, expected_name, expected_version in cases:
+            with self.subTest(os_version=os_version), patch.object(
+                grc_audit, "run", return_value=(0, os_version, "")
+            ):
+                status, metadata, _ = grc_audit.macos_cis_benchmark_metadata()
+            self.assertEqual(status, grc_audit.PASS)
+            self.assertEqual(metadata["benchmark"], expected_name)
+            self.assertEqual(metadata["version"], expected_version)
+            self.assertEqual(metadata["profile"], "Level 1")
+            self.assertFalse(metadata["compliance_claim"])
+            self.assertEqual(metadata["recommendations_assessed"], 2)
+
+    def test_unsupported_macos_version_requires_manual_profile_selection(self):
+        with patch.object(grc_audit, "run", return_value=(0, "13.6.4", "")):
+            status, metadata, detail = grc_audit.macos_cis_benchmark_metadata()
+        self.assertEqual(status, grc_audit.MANUAL)
+        self.assertIsNone(metadata)
+        self.assertIn("no explicitly mapped CIS benchmark", detail)
+
+    def test_unavailable_product_version_requires_manual_profile_selection(self):
+        with patch.object(grc_audit, "run", return_value=(1, "", "command unavailable")):
+            status, metadata, detail = grc_audit.macos_cis_benchmark_metadata()
+        self.assertEqual(status, grc_audit.MANUAL)
+        self.assertIsNone(metadata)
+        self.assertIn("Could not determine", detail)
+
+    def test_only_two_verified_recommendations_are_registered(self):
+        self.assertEqual(
+            [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS],
+            ["2.2.1", "2.6.5"],
+        )
+        for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS:
+            self.assertEqual(check.benchmark["profile"], "Level 1")
+            self.assertEqual(check.benchmark["recommendation_id"], check.control_id)
+
+    def test_firewall_recommendation_uses_native_evidence(self):
+        check = grc_audit.MACOS_CIS_LEVEL1_CHECKS[0]
+        with patch.object(grc_audit, "run", return_value=(0, "Firewall is enabled. (State = 1)", "")):
+            result = check.run()
+        self.assertEqual(result["status"], grc_audit.PASS)
+        self.assertEqual(result["benchmark"]["recommendation_id"], "2.2.1")
+
+    def test_gatekeeper_recommendation_uses_native_evidence(self):
+        check = grc_audit.MACOS_CIS_LEVEL1_CHECKS[1]
+        with patch.object(grc_audit, "run", return_value=(0, "assessments enabled", "")):
+            result = check.run()
+        self.assertEqual(result["status"], grc_audit.PASS)
+        self.assertEqual(result["benchmark"]["recommendation_id"], "2.6.5")
