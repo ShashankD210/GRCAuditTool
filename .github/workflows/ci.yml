@@ -45,7 +45,7 @@ jobs:
         run: ruff check src tests
       - name: Bandit security scan
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'
-        run: bandit -r src -ll
+        run: bandit -r src -ll -c .bandit
       - name: Smoke-test Windows CIS policy evidence export
         if: matrix.os == 'windows-latest' && matrix.python-version == '3.13'
         shell: pwsh
