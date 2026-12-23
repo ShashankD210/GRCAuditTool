@@ -11,6 +11,8 @@ Do not create or push a version tag until every applicable item below is complet
 - [ ] Linux and Windows release artifacts are present and non-empty.
 - [ ] macOS executable is Developer ID signed, signature-verified, notarized, and passes Gatekeeper assessment.
 - [ ] Release contains the three platform assets and a generated `SHA256SUMS` manifest.
+- [ ] The GitHub `release` Environment has required reviewers / deployment protection configured and is tested before a production tag is pushed.
+- [ ] The publish job is the only job with `contents: write`; all other release jobs use read-only permissions.
 
 ## Required macOS repository secrets
 
@@ -25,6 +27,10 @@ Configure these under repository **Settings → Secrets and variables → Action
 - `MACOS_NOTARY_TEAM_ID`: Apple Developer Team ID.
 
 The release workflow intentionally fails the macOS job when any required secret is absent. The repository connection cannot create or inspect these secret values; the owner must configure them.
+
+## GitHub release Environment
+
+The workflow now targets an Environment named `release` and scopes `contents: write` to the publish job only. In **Settings → Environments → release**, configure required reviewers, prevent self-review where available, and restrict deployment branches/tags to the intended version-tag pattern. An Environment name alone does not enforce approval: the owner must configure its protection rules in repository settings.
 
 ## Manual release inspection
 
