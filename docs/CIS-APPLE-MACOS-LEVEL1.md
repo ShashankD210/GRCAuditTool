@@ -1,32 +1,36 @@
-# CIS Apple macOS Level 1 assessment (partial)
+# CIS Apple macOS 26 Tahoe Level 1 assessment (partial)
 
 ## Benchmark selection
 
-The assessor selects a benchmark by the macOS major version reported by
-`/usr/bin/sw_vers -productVersion`. The supported profile inventory is:
+This implementation targets the current, independently verified profile:
+**CIS Apple macOS 26 Tahoe Benchmark v2.0.0, Level 1**.
 
-| macOS release | CIS benchmark | Version | Profile |
-|---|---|---:|---|
-| macOS 27 Golden Gate | CIS Apple macOS 27 Golden Gate | 1.0.0 | Level 1 |
-| macOS 26 Tahoe | CIS Apple macOS 26 Tahoe | 2.0.0 | Level 1 |
-| macOS 15 Sequoia | CIS Apple macOS 15.0 Sequoia | 3.0.0 | Level 1 |
-| macOS 14 Sonoma | CIS Apple macOS 14.0 Sonoma | 4.0.0 | Level 1 |
+The OS release is read from `/usr/bin/sw_vers -productVersion`. Only major
+version 26 selects this profile. Other releases (including macOS 27 Golden
+Gate, macOS 15 Sequoia, and macOS 14 Sonoma) receive a MANUAL result until
+their exact benchmark versions and recommendation procedures are separately
+reviewed and tested.
 
-The benchmark catalogue is maintained by CIS:
+CIS benchmark catalogue:
 https://www.cisecurity.org/benchmark/apple_os
 
-Unknown or unsupported macOS versions receive a MANUAL profile-selection result.
-The tool does not infer a benchmark version from an OS name it does not recognize.
+Tenable's public audit index for the selected profile lists 93 estimated
+Level 1 items:
+https://www.tenable.com/audits/CIS_Apple_macOS_26_Tahoe_v2.0.0_L1
 
 ## Implemented recommendations
 
-The current first increment assesses only two recommendations, using read-only
-native commands:
+The first increment assesses only two recommendations, using read-only native
+commands:
 
 | Recommendation | Requirement | Evidence | Limitation |
 |---|---|---|---|
-| 2.2.1 | Ensure Firewall Is Enabled | `socketfilterfw --getglobalstate` | Does not assess stealth mode (2.2.2), individual firewall rules, or MDM policy provenance. |
+| 2.2.1 | Ensure Firewall Is Enabled | `/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate` | Does not assess stealth mode (2.2.2), individual firewall rules, or MDM policy provenance. |
 | 2.6.5 | Ensure Gatekeeper Is Enabled | `spctl --status` | Does not assess all Gatekeeper policy, notarization, or managed-policy details. |
+
+Tenable's current Level 1 audit index identifies these exact recommendation
+IDs for macOS 26 Tahoe v2.0.0. See:
+https://www.tenable.com/audits/CIS_Apple_macOS_26_Tahoe_v2.0.0_L1
 
 These are two automated recommendation checks, not the full Level 1 profile.
 The existing FileVault check does not prove the additional requirement that
