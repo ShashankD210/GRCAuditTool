@@ -40,7 +40,7 @@ class MacOSLocalAccountInventoryTests(unittest.TestCase):
         with patch.object(grc_audit, 'run', side_effect=[(0, 'alice 501', ''), (0, 'GroupMembership: alice', '')]):
             result = check.run()
         self.assertEqual(result['status'], grc_audit.INFO)
-        self.assertNotIn('benchmark', result)
+        self.assertEqual(result['benchmark'], {})
 
 
 if __name__ == '__main__':
