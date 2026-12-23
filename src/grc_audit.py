@@ -28,7 +28,7 @@ import socket
 import subprocess
 import sys
 
-VERSION = "1.0.1"
+VERSION = "1.1.0"
 
 # --------------------------------------------------------------------------
 # Helpers
@@ -61,6 +61,21 @@ def is_admin():
 
 
 PASS, WARN, FAIL, INFO, MANUAL = "PASS", "WARN", "FAIL", "INFO", "MANUAL"
+# Indicative crosswalks only; these are not certification or complete benchmark mappings.
+CONTROL_MAPPINGS = {
+    "NET-01": {"cis_controls_v8_1": ["4.5"], "nist_csf_2_0": ["PR.IR-01"], "rationale": "Host firewall configuration supports network protection."},
+    "ENC-01": {"cis_controls_v8_1": ["3.6"], "nist_csf_2_0": ["PR.DS-01"], "rationale": "Encryption at rest supports protection of stored data."},
+    "LOG-01": {"cis_controls_v8_1": ["8.2"], "nist_csf_2_0": ["DE.CM-01"], "rationale": "Audit logging supports security-event monitoring."},
+    "PATCH-01": {"cis_controls_v8_1": ["7.3"], "nist_csf_2_0": ["PR.PS-02"], "rationale": "Operating-system update status supports software maintenance."},
+    "ACC-01": {"cis_controls_v8_1": ["6.2"], "nist_csf_2_0": ["PR.AA-05"], "rationale": "Restricting remote privileged login supports access-permission management."},
+    "ACC-02": {"cis_controls_v8_1": ["5.2"], "nist_csf_2_0": ["PR.AA-01"], "rationale": "Password policy evidence supports identity and credential management."},
+    "ACC-03": {"cis_controls_v8_1": ["5.1", "6.8"], "nist_csf_2_0": ["PR.AA-05"], "rationale": "Privileged-account inventory and review support access governance."},
+    "ACC-04": {"cis_controls_v8_1": ["4.3"], "nist_csf_2_0": ["PR.AA-05"], "rationale": "Automatic session locking reduces unattended-session exposure."},
+    "ACC-05": {"cis_controls_v8_1": ["5.1"], "nist_csf_2_0": ["PR.AA-01"], "rationale": "Guest-account state is an account-management indicator."},
+    "EPP-01": {"cis_controls_v8_1": ["10.1"], "nist_csf_2_0": ["PR.PS-01"], "rationale": "Endpoint malware protection supports platform protection."},
+    "EPP-02": {"cis_controls_v8_1": [], "nist_csf_2_0": ["PR.PS-01"], "rationale": "System integrity protection supports platform integrity."},
+    "NET-02": {"cis_controls_v8_1": ["4.8"], "nist_csf_2_0": ["PR.IR-01"], "rationale": "Loopback reachability is a narrow service-exposure indicator."},
+}
 
 
 class Check:
@@ -81,6 +96,7 @@ class Check:
             "category": self.category,
             "status": status,
             "detail": detail,
+            "mappings": CONTROL_MAPPINGS.get(self.control_id, {}),
         }
 
 
