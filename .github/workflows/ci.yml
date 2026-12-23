@@ -29,6 +29,9 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Compile source
         run: python -m py_compile src/grc_audit.py
+      - name: Validate release workflow YAML syntax
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'
+        run: ruby -e 'require "yaml"; YAML.parse_file(".github/workflows/release.yml"); puts "Release workflow YAML syntax is valid"'
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
       - name: Smoke-test Windows CIS policy evidence export
