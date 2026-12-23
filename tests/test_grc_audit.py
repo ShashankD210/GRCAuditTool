@@ -125,6 +125,23 @@ class Windows11CISLevel1Tests(unittest.TestCase):
             status, _ = grc_audit._windows_cis_password_check("PasswordHistorySize", "24 or more", lambda value: value >= 24)
         self.assertEqual(status, grc_audit.FAIL)
 
+    def test_all_seven_password_policy_recommendations_have_stable_ids(self):
+        expected = ["1.1.1", "1.1.2", "1.1.3", "1.1.4", "1.1.5", "1.1.6", "1.1.7"]
+        self.assertEqual([check.control_id for check in grc_audit.WINDOWS_CIS_LEVEL1_PASSWORD_CHECKS], expected)
+        values = {
+            "PasswordHistorySize": "24",
+            "MaximumPasswordAge": "90",
+            "MinimumPasswordAge": "1",
+            "MinimumPasswordLength": "14",
+            "PasswordComplexity": "1",
+            "RelaxMinimumPasswordLengthLimits": 1,
+            "ClearTextPassword": "0",
+        }
+        with patch.object(grc_audit, "_windows_cis_password_policy_snapshot", return_value=(values, "")):
+            results = [check.run() for check in grc_audit.WINDOWS_CIS_LEVEL1_PASSWORD_CHECKS]
+        self.assertTrue(all(result["status"] == grc_audit.PASS for result in results))
+        self.assertEqual([result["benchmark"]["recommendation_id"] for result in results], expected)
+
     def test_reversible_encryption_disabled_is_pass(self):
         with patch.object(grc_audit, "_windows_cis_password_policy_snapshot", return_value=({"ClearTextPassword": "0"}, "")):
             status, _ = grc_audit._windows_cis_password_check("ClearTextPassword", "Disabled (0)", lambda value: value == 0)
