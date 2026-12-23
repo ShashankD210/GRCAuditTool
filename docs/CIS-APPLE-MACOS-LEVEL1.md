@@ -25,7 +25,7 @@ commands:
 
 | Recommendation | Requirement | Evidence | Limitation |
 |---|---|---|---|
-| 2.2.1 | Ensure Firewall Is Enabled | `/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate` | Does not assess stealth mode (2.2.2), individual firewall rules, or MDM policy provenance. |
+| 2.2.1 | Ensure Firewall Is Enabled | `/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate` | Does not assess individual firewall rules or MDM policy provenance. |
 | 2.6.5 | Ensure Gatekeeper Is Enabled | `spctl --status` | Does not assess all Gatekeeper policy, notarization, or managed-policy details. |
 | 2.2.2 | Ensure Firewall Stealth Mode Is Enabled | `socketfilterfw --getstealthmode` | Does not inspect MDM policy provenance. |
 | 2.3.3.1 | Ensure Screen Sharing Is Disabled | `launchctl print-disabled system` | Missing or unrecognized launchd policy is MANUAL; does not infer disabled state from an absent service. |
