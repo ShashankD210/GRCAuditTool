@@ -38,65 +38,15 @@ If you have Python 3.9+ installed, run the tool directly without building:
 python3 src/grc_audit.py
 ```
 
-## Running the pre-built executable
+## Downloading a pre-built executable
 
-After building (see below) or if you have a pre-built binary, the
-executables are located in `dist/<os>/`:
+Platform-specific executables are built by GitHub Actions. For permanent downloads,
+use the **Releases** page and select the asset matching your operating system.
+Release assets are produced when a version tag (for example, `v1.0.1`) is pushed.
 
-- **Linux:** `./dist/linux/grc-audit-linux`
-- **macOS:** `./dist/macos/grc-audit-macos`
-- **Windows:** `dist\windows\grc-audit-windows.exe`
-
-Run from the project root:
-
-```bash
-# Linux
-chmod +x dist/linux/grc-audit-linux
-./dist/linux/grc-audit-linux
-
-# macOS
-chmod +x dist/macos/grc-audit-macos
-./dist/macos/grc-audit-macos
-```
-
-```bat
-:: Windows
-dist\windows\grc-audit-windows.exe
-```
-
-Alternatively, `cd` into the OS folder and run the binary directly:
-
-```bash
-cd dist/linux   # or dist/macos
-chmod +x grc-audit-linux   # Linux/macOS only
-./grc-audit-linux           # or ./grc-audit-macos
-```
-
-```bat
-cd dist\windows
-grc-audit-windows.exe
-```
-
-Reports are written to the **current working directory** by default. Use
-`--out PATH` to choose a different output folder, or `--json-only` to skip
-the HTML report:
-
-```bash
-python3 src/grc_audit.py --out /tmp/reports --json-only
-./dist/linux/grc-audit-linux --out ./reports
-```
-
-Some checks (disk encryption, BitLocker, auditd, etc.) return more complete
-results when run with elevated privileges (`sudo` on Linux/macOS, "Run as
-Administrator" on Windows). The tool works fine without elevation — those
-specific checks will simply report `MANUAL` and ask you to verify by hand.
-
-### macOS Gatekeeper note
-Because this executable isn't signed with an Apple Developer certificate,
-first launch may be blocked. Right-click the file → **Open**, or run:
-```bash
-xattr -d com.apple.quarantine dist/macos/grc-audit-macos
-```
+For a development build, open the latest successful
+[CI workflow run](https://github.com/ShashankD210/GRCAuditTool/actions/workflows/ci.yml)
+and download the platform-specific artifact. CI artifacts are retained for 14 days.
 
 ## Building the executable yourself
 
