@@ -63,7 +63,7 @@ def is_admin():
 PASS, WARN, FAIL, INFO, MANUAL = "PASS", "WARN", "FAIL", "INFO", "MANUAL"
 # Indicative crosswalks only; these are not certification or complete benchmark mappings.
 CONTROL_MAPPINGS = {
-    "NET-01": {"cis_controls_v8_1": ["4.5"], "nist_csf_2_0": ["PR.IR-01"], "rationale": "Host firewall configuration supports network protection."},
+    "NET-01": {"cis_controls_v8_1": ["4.4", "4.5"], "nist_csf_2_0": ["PR.IR-01"], "rationale": "Firewall mapping is conditional: CIS 4.4 applies to servers and 4.5 to end-user devices; select the applicable asset class."},
     "ENC-01": {"cis_controls_v8_1": ["3.6"], "nist_csf_2_0": ["PR.DS-01"], "rationale": "Encryption at rest supports protection of stored data."},
     "LOG-01": {"cis_controls_v8_1": ["8.2"], "nist_csf_2_0": ["DE.CM-01"], "rationale": "Audit logging supports security-event monitoring."},
     "PATCH-01": {"cis_controls_v8_1": ["7.3"], "nist_csf_2_0": ["PR.PS-02"], "rationale": "Operating-system update status supports software maintenance."},
@@ -71,10 +71,10 @@ CONTROL_MAPPINGS = {
     "ACC-07": {"cis_controls_v8_1": [], "nist_csf_2_0": ["PR.AA-01"], "rationale": "Password aging configuration is a limited credential-policy indicator."},
     "ACC-03": {"cis_controls_v8_1": ["5.1", "6.8"], "nist_csf_2_0": ["PR.AA-05"], "rationale": "Privileged-account inventory and review support access governance."},
     "ACC-04": {"cis_controls_v8_1": ["4.3"], "nist_csf_2_0": ["PR.AA-05"], "rationale": "Automatic session locking reduces unattended-session exposure."},
-    "ACC-05": {"cis_controls_v8_1": ["5.1"], "nist_csf_2_0": ["PR.AA-01"], "rationale": "Guest-account state is an account-management indicator."},
+    "ACC-05": {"cis_controls_v8_1": ["4.7"], "nist_csf_2_0": ["PR.AA-01"], "rationale": "Guest-account state is an indicator for management of default accounts."},
     "EPP-01": {"cis_controls_v8_1": ["10.1"], "nist_csf_2_0": ["PR.PS-01"], "rationale": "Endpoint malware protection supports platform protection."},
-    "EPP-02": {"cis_controls_v8_1": [], "nist_csf_2_0": ["PR.PS-01"], "rationale": "System integrity protection supports platform integrity."},
-    "NET-02": {"cis_controls_v8_1": ["4.8"], "nist_csf_2_0": ["PR.IR-01"], "rationale": "Loopback reachability is a narrow service-exposure indicator."},
+    "EPP-02": {"cis_controls_v8_1": ["10.5"], "nist_csf_2_0": ["PR.PS-01"], "rationale": "Gatekeeper and SIP are examples of anti-exploitation/platform integrity features."},
+    "NET-02": {"cis_controls_v8_1": [], "nist_csf_2_0": ["PR.IR-01"], "rationale": "Loopback reachability is a narrow service-exposure indicator and does not establish that a service is unnecessary."},
 }
 
 
