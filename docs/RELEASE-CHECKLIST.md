@@ -56,3 +56,12 @@ The historical `GRCAuditTool` release entry has no binary assets. Do not direct 
 ## Repository-level security controls
 
 - [ ] Complete [REPOSITORY-SECURITY-SETUP.md](REPOSITORY-SECURITY-SETUP.md): main-branch PR/review/required-check rules, SHA-pinned Actions enforcement, CodeQL, Dependabot, secret scanning, and release Environment protections.
+
+
+## SBOM and provenance
+
+- [ ] Release includes the SPDX SBOM generated from the staged release artifacts.
+- [ ] SLSA build provenance and SPDX SBOM attestations are present and verifiable with GitHub CLI.
+- [ ] SHA256SUMS covers the SBOM and all platform assets; verify it after download.
+- [ ] Review SBOM coverage limitations for PyInstaller-bundled components; do not assume the SBOM is exhaustive.
+- [ ] Follow [ARTIFACT-ATTESTATIONS.md](ARTIFACT-ATTESTATIONS.md) to verify provenance and SBOM attestations.
