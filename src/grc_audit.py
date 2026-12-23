@@ -445,15 +445,17 @@ def windows_cis_benchmark_metadata():
         "edition_id": edition,
         "product_name": product,
         "build": build,
-        "recommendations_assessed": 7,
-        "assessment_scope": "Seven password-policy recommendations are evaluated; other Level 1 recommendations are not assessed.",
+        "recommendations_assessed": 11,
+        "recommendations_automated": 10,
+        "recommendations_manual": 1,
+        "assessment_scope": "Ten automated account-policy recommendations and one manual account-lockout recommendation are assessed; other Level 1 recommendations are not assessed.",
         "compliance_claim": False,
     }
     return PASS, metadata, f"Selected {title} v{version}, Level 1, for edition {edition} (build {build})."
 
 
 @functools.lru_cache(maxsize=1)
-def _windows_cis_password_policy_snapshot():
+def _windows_cis_account_policy_snapshot():
     """Export effective local security policy once; no policy settings are changed."""
     script = r"""
 $path = Join-Path $env:TEMP ([guid]::NewGuid().ToString() + '.inf')
@@ -486,6 +488,9 @@ try {
     PasswordComplexity = Read-PolicyValue 'PasswordComplexity'
     ClearTextPassword = Read-PolicyValue 'ClearTextPassword'
     RelaxMinimumPasswordLengthLimits = $relax
+    LockoutDuration = Read-PolicyValue 'LockoutDuration'
+    LockoutBadCount = Read-PolicyValue 'LockoutBadCount'
+    ResetLockoutCount = Read-PolicyValue 'ResetLockoutCount'
   } | ConvertTo-Json -Compress
 } finally {
   Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
@@ -503,8 +508,8 @@ try {
         return None, "Effective local security policy export returned invalid JSON."
 
 
-def _windows_cis_password_check(setting, requirement, predicate):
-    values, error = _windows_cis_password_policy_snapshot()
+def _windows_cis_numeric_policy_check(setting, requirement, predicate):
+    values, error = _windows_cis_account_policy_snapshot()
     if values is None:
         return MANUAL, error
     raw = values.get(setting)
@@ -514,9 +519,22 @@ def _windows_cis_password_check(setting, requirement, predicate):
         value = int(str(raw).strip())
     except (ValueError, TypeError):
         return MANUAL, f"Effective policy value {setting} was not numeric: {raw!r}."
-    if predicate(value):
-        return PASS, f"Observed {setting}={value}; meets Level 1 requirement: {requirement}."
-    return FAIL, f"Observed {setting}={value}; does not meet Level 1 requirement: {requirement}."
+    if not predicate(value):
+        return FAIL, f"Observed {setting}={value}; does not meet Level 1 requirement: {requirement}."
+    if setting in ("LockoutDuration", "ResetLockoutCount"):
+        other_setting = "ResetLockoutCount" if setting == "LockoutDuration" else "LockoutDuration"
+        other_raw = values.get(other_setting)
+        if other_raw is None or str(other_raw).strip() == "":
+            return MANUAL, f"Could not verify the relationship between {setting} and {other_setting}."
+        try:
+            other_value = int(str(other_raw).strip())
+        except (ValueError, TypeError):
+            return MANUAL, f"Could not interpret {other_setting}={other_raw!r}."
+        if setting == "LockoutDuration" and value < other_value:
+            return FAIL, f"Observed lockout duration {value} minutes is less than reset interval {other_value} minutes."
+        if setting == "ResetLockoutCount" and other_value < value:
+            return FAIL, f"Observed reset interval {value} minutes exceeds lockout duration {other_value} minutes."
+    return PASS, f"Observed {setting}={value}; meets Level 1 requirement: {requirement}."
 
 
 def _windows_cis_benchmark_check(recommendation_id, title, setting, requirement, predicate):
@@ -524,7 +542,7 @@ def _windows_cis_benchmark_check(recommendation_id, title, setting, requirement,
         recommendation_id,
         title,
         "CIS Windows 11 Benchmark — Level 1",
-        lambda: _windows_cis_password_check(setting, requirement, predicate),
+        lambda: _windows_cis_numeric_policy_check(setting, requirement, predicate),
         benchmark={
             "authority": "CIS",
             "benchmark_family": "Microsoft Windows 11",
@@ -535,7 +553,7 @@ def _windows_cis_benchmark_check(recommendation_id, title, setting, requirement,
     )
 
 
-WINDOWS_CIS_LEVEL1_PASSWORD_CHECKS = [
+WINDOWS_CIS_LEVEL1_ACCOUNT_POLICY_CHECKS = [
     _windows_cis_benchmark_check("1.1.1", "Enforce password history is set to 24 or more passwords", "PasswordHistorySize", "24 or more passwords", lambda value: value >= 24),
     _windows_cis_benchmark_check("1.1.2", "Maximum password age is 365 or fewer days, but not 0", "MaximumPasswordAge", "1–365 days", lambda value: 1 <= value <= 365),
     _windows_cis_benchmark_check("1.1.3", "Minimum password age is 1 or more day(s)", "MinimumPasswordAge", "1 or more days", lambda value: value >= 1),
@@ -543,6 +561,22 @@ WINDOWS_CIS_LEVEL1_PASSWORD_CHECKS = [
     _windows_cis_benchmark_check("1.1.5", "Password complexity requirements are enabled", "PasswordComplexity", "Enabled (1)", lambda value: value == 1),
     _windows_cis_benchmark_check("1.1.6", "Relax minimum password length limits is enabled", "RelaxMinimumPasswordLengthLimits", "Enabled (1)", lambda value: value == 1),
     _windows_cis_benchmark_check("1.1.7", "Reversible password encryption is disabled", "ClearTextPassword", "Disabled (0)", lambda value: value == 0),
+    _windows_cis_benchmark_check("1.2.1", "Account lockout duration is 15 or more minutes", "LockoutDuration", "15 or more minutes", lambda value: value >= 15),
+    _windows_cis_benchmark_check("1.2.2", "Account lockout threshold is 5 or fewer invalid attempts, but not 0", "LockoutBadCount", "1–5 invalid attempts", lambda value: 1 <= value <= 5),
+    Check(
+        "1.2.3",
+        "Allow Administrator account lockout is enabled",
+        "CIS Windows 11 Benchmark — Level 1",
+        lambda: (MANUAL, "Manual verification required: confirm 'Allow Administrator account lockout' is enabled in the applicable local or domain security policy."),
+        benchmark={
+            "authority": "CIS",
+            "benchmark_family": "Microsoft Windows 11",
+            "profile": "Level 1",
+            "recommendation_id": "1.2.3",
+            "evidence_source": "Manual review of local/domain security policy",
+        },
+    ),
+    _windows_cis_benchmark_check("1.2.4", "Reset account lockout counter after 15 or more minutes", "ResetLockoutCount", "15 or more minutes", lambda value: value >= 15),
 ]
 
 
@@ -662,7 +696,7 @@ def build_results():
         profile_status, profile, profile_detail = windows_cis_benchmark_metadata()
         if profile_status == PASS and profile:
             cis_benchmark_metadata = profile
-            checks.extend(WINDOWS_CIS_LEVEL1_PASSWORD_CHECKS)
+            checks.extend(WINDOWS_CIS_LEVEL1_ACCOUNT_POLICY_CHECKS)
         else:
             cis_benchmark_metadata = {
                 "assessment": "manual",

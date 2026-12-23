@@ -83,6 +83,9 @@ class Windows11CISLevel1Tests(unittest.TestCase):
         self.assertEqual(metadata["benchmark"], "CIS Microsoft Windows 11 Enterprise Benchmark")
         self.assertEqual(metadata["version"], "5.1.1")
         self.assertEqual(metadata["profile"], "Level 1")
+        self.assertEqual(metadata["recommendations_assessed"], 11)
+        self.assertEqual(metadata["recommendations_automated"], 10)
+        self.assertEqual(metadata["recommendations_manual"], 1)
 
     def test_professional_edition_selects_standalone_benchmark(self):
         with patch.object(grc_audit, "_powershell", return_value=(
@@ -128,33 +131,36 @@ class Windows11CISLevel1Tests(unittest.TestCase):
             "PasswordComplexity": "1",
             "ClearTextPassword": "0",
             "RelaxMinimumPasswordLengthLimits": 1,
+            "LockoutDuration": "30",
+            "LockoutBadCount": "5",
+            "ResetLockoutCount": "30",
         }
         with patch.object(grc_audit, "_powershell", return_value=(0, __import__("json").dumps(sample), "")):
-            grc_audit._windows_cis_password_policy_snapshot.cache_clear()
-            values, error = grc_audit._windows_cis_password_policy_snapshot()
+            grc_audit._windows_cis_account_policy_snapshot.cache_clear()
+            values, error = grc_audit._windows_cis_account_policy_snapshot()
         self.assertEqual(values, sample)
         self.assertEqual(error, "")
-        grc_audit._windows_cis_password_policy_snapshot.cache_clear()
+        grc_audit._windows_cis_account_policy_snapshot.cache_clear()
 
-    def test_password_policy_query_failure_is_manual(self):
-        with patch.object(grc_audit, "_windows_cis_password_policy_snapshot", return_value=(None, "secedit failed")):
-            status, detail = grc_audit._windows_cis_password_check(
+    def test_account_policy_query_failure_is_manual(self):
+        with patch.object(grc_audit, "_windows_cis_account_policy_snapshot", return_value=(None, "secedit failed")):
+            status, detail = grc_audit._windows_cis_numeric_policy_check(
                 "PasswordHistorySize", "24 or more", lambda value: value >= 24
             )
         self.assertEqual(status, grc_audit.MANUAL)
         self.assertIn("secedit failed", detail)
 
     def test_password_history_threshold_passes_and_fails(self):
-        with patch.object(grc_audit, "_windows_cis_password_policy_snapshot", return_value=({"PasswordHistorySize": "24"}, "")):
-            status, _ = grc_audit._windows_cis_password_check("PasswordHistorySize", "24 or more", lambda value: value >= 24)
+        with patch.object(grc_audit, "_windows_cis_account_policy_snapshot", return_value=({"PasswordHistorySize": "24"}, "")):
+            status, _ = grc_audit._windows_cis_numeric_policy_check("PasswordHistorySize", "24 or more", lambda value: value >= 24)
         self.assertEqual(status, grc_audit.PASS)
-        with patch.object(grc_audit, "_windows_cis_password_policy_snapshot", return_value=({"PasswordHistorySize": "10"}, "")):
-            status, _ = grc_audit._windows_cis_password_check("PasswordHistorySize", "24 or more", lambda value: value >= 24)
+        with patch.object(grc_audit, "_windows_cis_account_policy_snapshot", return_value=({"PasswordHistorySize": "10"}, "")):
+            status, _ = grc_audit._windows_cis_numeric_policy_check("PasswordHistorySize", "24 or more", lambda value: value >= 24)
         self.assertEqual(status, grc_audit.FAIL)
 
-    def test_all_seven_password_policy_recommendations_have_stable_ids(self):
-        expected = ["1.1.1", "1.1.2", "1.1.3", "1.1.4", "1.1.5", "1.1.6", "1.1.7"]
-        self.assertEqual([check.control_id for check in grc_audit.WINDOWS_CIS_LEVEL1_PASSWORD_CHECKS], expected)
+    def test_all_eleven_account_policy_recommendations_have_stable_ids(self):
+        expected = ["1.1.1", "1.1.2", "1.1.3", "1.1.4", "1.1.5", "1.1.6", "1.1.7", "1.2.1", "1.2.2", "1.2.3", "1.2.4"]
+        self.assertEqual([check.control_id for check in grc_audit.WINDOWS_CIS_LEVEL1_ACCOUNT_POLICY_CHECKS], expected)
         values = {
             "PasswordHistorySize": "24",
             "MaximumPasswordAge": "90",
@@ -163,15 +169,60 @@ class Windows11CISLevel1Tests(unittest.TestCase):
             "PasswordComplexity": "1",
             "RelaxMinimumPasswordLengthLimits": 1,
             "ClearTextPassword": "0",
+            "LockoutDuration": "30",
+            "LockoutBadCount": "5",
+            "ResetLockoutCount": "30",
         }
-        with patch.object(grc_audit, "_windows_cis_password_policy_snapshot", return_value=(values, "")):
-            results = [check.run() for check in grc_audit.WINDOWS_CIS_LEVEL1_PASSWORD_CHECKS]
-        self.assertTrue(all(result["status"] == grc_audit.PASS for result in results))
+        with patch.object(grc_audit, "_windows_cis_account_policy_snapshot", return_value=(values, "")):
+            results = [check.run() for check in grc_audit.WINDOWS_CIS_LEVEL1_ACCOUNT_POLICY_CHECKS]
+        self.assertEqual([result["status"] for result in results], [grc_audit.PASS] * 9 + [grc_audit.MANUAL, grc_audit.PASS])
         self.assertEqual([result["benchmark"]["recommendation_id"] for result in results], expected)
 
+    def test_lockout_threshold_passes_with_one_to_five_attempts(self):
+        with patch.object(grc_audit, "_windows_cis_account_policy_snapshot", return_value=({"LockoutBadCount": "5"}, "")):
+            status, _ = grc_audit._windows_cis_numeric_policy_check("LockoutBadCount", "1–5 attempts", lambda value: 1 <= value <= 5)
+        self.assertEqual(status, grc_audit.PASS)
+
+    def test_lockout_threshold_zero_or_over_five_fails(self):
+        for value in ("0", "6"):
+            with patch.object(grc_audit, "_windows_cis_account_policy_snapshot", return_value=({"LockoutBadCount": value}, "")):
+                status, _ = grc_audit._windows_cis_numeric_policy_check("LockoutBadCount", "1–5 attempts", lambda number: 1 <= number <= 5)
+            self.assertEqual(status, grc_audit.FAIL)
+
+    def test_lockout_duration_and_reset_counter_require_at_least_fifteen_minutes(self):
+        valid_values = {"LockoutDuration": "30", "ResetLockoutCount": "30"}
+        invalid_values = {"LockoutDuration": "0", "ResetLockoutCount": "0"}
+        for setting in ("LockoutDuration", "ResetLockoutCount"):
+            with patch.object(grc_audit, "_windows_cis_account_policy_snapshot", return_value=(valid_values, "")):
+                status, _ = grc_audit._windows_cis_numeric_policy_check(setting, "15 or more minutes", lambda value: value >= 15)
+            self.assertEqual(status, grc_audit.PASS)
+            with patch.object(grc_audit, "_windows_cis_account_policy_snapshot", return_value=(invalid_values, "")):
+                status, _ = grc_audit._windows_cis_numeric_policy_check(setting, "15 or more minutes", lambda value: value >= 15)
+            self.assertEqual(status, grc_audit.FAIL)
+
+    def test_lockout_duration_must_not_be_less_than_reset_interval(self):
+        values = {"LockoutDuration": "15", "ResetLockoutCount": "30"}
+        with patch.object(grc_audit, "_windows_cis_account_policy_snapshot", return_value=(values, "")):
+            duration_status, duration_detail = grc_audit._windows_cis_numeric_policy_check(
+                "LockoutDuration", "15 or more minutes", lambda value: value >= 15
+            )
+            reset_status, reset_detail = grc_audit._windows_cis_numeric_policy_check(
+                "ResetLockoutCount", "15 or more minutes", lambda value: value >= 15
+            )
+        self.assertEqual(duration_status, grc_audit.FAIL)
+        self.assertEqual(reset_status, grc_audit.FAIL)
+        self.assertIn("less than reset interval", duration_detail)
+        self.assertIn("exceeds lockout duration", reset_detail)
+
+    def test_administrator_lockout_recommendation_remains_manual(self):
+        check = next(check for check in grc_audit.WINDOWS_CIS_LEVEL1_ACCOUNT_POLICY_CHECKS if check.control_id == "1.2.3")
+        result = check.run()
+        self.assertEqual(result["status"], grc_audit.MANUAL)
+        self.assertIn("Manual verification", result["detail"])
+
     def test_reversible_encryption_disabled_is_pass(self):
-        with patch.object(grc_audit, "_windows_cis_password_policy_snapshot", return_value=({"ClearTextPassword": "0"}, "")):
-            status, _ = grc_audit._windows_cis_password_check("ClearTextPassword", "Disabled (0)", lambda value: value == 0)
+        with patch.object(grc_audit, "_windows_cis_account_policy_snapshot", return_value=({"ClearTextPassword": "0"}, "")):
+            status, _ = grc_audit._windows_cis_numeric_policy_check("ClearTextPassword", "Disabled (0)", lambda value: value == 0)
         self.assertEqual(status, grc_audit.PASS)
 
     def test_cis_benchmark_results_do_not_change_heuristic_score(self):
@@ -189,7 +240,7 @@ class Windows11CISLevel1Tests(unittest.TestCase):
         with patch.object(grc_audit.platform, "system", return_value="Windows"), \
              patch.object(grc_audit, "windows_cis_benchmark_metadata", return_value=(grc_audit.PASS, metadata, "selected")), \
              patch.object(grc_audit, "WINDOWS_CHECKS", []), \
-             patch.object(grc_audit, "WINDOWS_CIS_LEVEL1_PASSWORD_CHECKS", [benchmark_check]), \
+             patch.object(grc_audit, "WINDOWS_CIS_LEVEL1_ACCOUNT_POLICY_CHECKS", [benchmark_check]), \
              patch.object(grc_audit, "c_hostname_os", return_value=(grc_audit.INFO, "host")), \
              patch.object(grc_audit, "c_architecture", return_value=(grc_audit.INFO, "arch")), \
              patch.object(grc_audit, "c_admin_privileges", return_value=(grc_audit.INFO, "user")), \

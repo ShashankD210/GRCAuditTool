@@ -13,7 +13,7 @@ The official CIS Windows Desktop benchmark catalogue lists both editions and ver
 
 ## Implemented recommendation coverage
 
-This release adds automated evidence checks for the seven Level 1 password-policy recommendations in section 1.1:
+The tool evaluates eleven account-policy recommendations across sections 1.1 and 1.2. Ten are automated; recommendation 1.2.3 is explicitly MANUAL because the built-in Administrator account lockout setting requires profile/domain-aware policy review.
 
 | Recommendation | Requirement | Evidence source |
 |---|---|---|
@@ -24,8 +24,14 @@ This release adds automated evidence checks for the seven Level 1 password-polic
 | 1.1.5 | Password complexity enabled | Effective local security policy export |
 | 1.1.6 | Relax minimum password length limits enabled | SAM policy registry value |
 | 1.1.7 | Reversible password encryption disabled | Effective local security policy export |
+| 1.2.1 | Account lockout duration: at least 15 minutes | Effective local security policy export |
+| 1.2.2 | Account lockout threshold: 1–5 invalid attempts | Effective local security policy export |
+| 1.2.3 | Allow Administrator account lockout enabled | Manual local/domain policy review |
+| 1.2.4 | Reset account lockout counter after at least 15 minutes | Effective local security policy export |
 
-The checks use a read-only `secedit /export` operation and a registry read. CI also runs a live Windows-host smoke test of the export/parser on a Windows runner. They do not apply, remediate, or change security policy. The exported temporary file is deleted after parsing. Some policy values may be governed by domain Group Policy or MDM; the effective local export is evidence of the locally effective policy at audit time, but centrally managed policy provenance is not established.
+The duration and reset-counter checks also validate that the lockout duration is not shorter than the reset interval when both values are readable.
+
+The checks use a read-only `secedit /export` operation and a registry read. CI also runs a live Windows-host smoke test of the export/parser on a Windows runner. They do not apply, remediate, or change security policy. The exported temporary file is deleted after parsing. The account-lockout checks do not validate whether local settings are overridden by domain Group Policy or MDM; central policy provenance remains a manual evidence task. Some policy values may be governed by domain Group Policy or MDM; the effective local export is evidence of the locally effective policy at audit time, but centrally managed policy provenance is not established.
 
 ## Status semantics
 
@@ -33,10 +39,10 @@ The checks use a read-only `secedit /export` operation and a registry read. CI a
 - FAIL: the observed value is readable and does not satisfy the threshold.
 - MANUAL: the query failed, the value was missing/unparseable, or the edition/profile could not be safely selected.
 
-The seven recommendation checks are included in the detailed report and JSON evidence. They are excluded from the tool's separate heuristic technical score so that partial CIS Benchmark coverage cannot inflate or depress that unrelated score.
+The eleven recommendation records are included in the detailed report and JSON evidence (ten automated and one manual). They are excluded from the tool's separate heuristic technical score so that partial CIS Benchmark coverage cannot inflate or depress that unrelated score.
 
 ## Important coverage limitation
 
-Only recommendations 1.1.1–1.1.7 are automated in this implementation. The remaining Windows 11 Level 1 recommendations are **not assessed**. The report explicitly records this limitation and does not calculate a CIS Benchmark compliance percentage or make a CIS compliance claim. A full Level 1 assessment requires a recommendation-by-recommendation implementation, applicability handling, evidence validation, and regression fixtures.
+Only recommendations 1.1.1–1.1.7, 1.2.1, 1.2.2, and 1.2.4 are automated; 1.2.3 is marked MANUAL. All other Windows 11 Level 1 recommendations are **not assessed**. The report explicitly records this limitation and does not calculate a CIS Benchmark compliance percentage or make a CIS compliance claim. A full Level 1 assessment requires a recommendation-by-recommendation implementation, applicability handling, evidence validation, and regression fixtures.
 
 The official CIS Benchmark PDF and its recommendation rationale/audit/remediation instructions remain authoritative. Obtain the benchmark from CIS: https://www.cisecurity.org/benchmark/microsoft_windows_desktop.
