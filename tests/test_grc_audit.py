@@ -80,12 +80,12 @@ class WindowsBitLockerTests(unittest.TestCase):
 
 class MappingTests(unittest.TestCase):
     def test_every_platform_control_has_a_unique_semantic_mapping_or_is_context_only(self):
-        all_checks = grc_audit.LINUX_CHECKS + grc_audit.WINDOWS_CHECKS + grc_audit.MACOS_CHECKS
-        ids = [check.control_id for check in all_checks]
-        self.assertEqual(len(ids), len(set(ids)))
-        for check in all_checks:
-            self.assertIn(check.control_id, grc_audit.CONTROL_MAPPINGS)
-            self.assertIn("nist_csf_2_0", grc_audit.CONTROL_MAPPINGS[check.control_id])
+        for platform_checks in (grc_audit.LINUX_CHECKS, grc_audit.WINDOWS_CHECKS, grc_audit.MACOS_CHECKS):
+            ids = [check.control_id for check in platform_checks]
+            self.assertEqual(len(ids), len(set(ids)))
+            for check in platform_checks:
+                self.assertIn(check.control_id, grc_audit.CONTROL_MAPPINGS)
+                self.assertIn("nist_csf_2_0", grc_audit.CONTROL_MAPPINGS[check.control_id])
 
     def test_check_result_includes_mapping_metadata(self):
         check = grc_audit.Check("NET-01", "Firewall", "Network", lambda: (grc_audit.PASS, "ok"))
