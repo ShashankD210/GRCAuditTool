@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+.venv-build/
+.pytest_cache/
+
+# PyInstaller/build output
+/build/
+/dist/
+*.spec
+
+# Generated audit reports may contain host and system details
+grc_audit_report_*.html
+grc_audit_report_*.json
+
+# Editor / OS files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
