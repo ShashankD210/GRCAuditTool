@@ -593,6 +593,7 @@ def render_html(report):
         <div style="font-weight:700;font-size:16px;margin-bottom:4px;">Heuristic technical check score (not a compliance score)</div>
         <div class="legend">{legend}</div>
         <div style="color:#555;font-size:13px;">PASS / (PASS + WARN + FAIL). INFO and MANUAL are excluded. Assessment coverage: {report['assessment_coverage_percent']}%.</div>
+        <div style="color:#555;font-size:13px;">Results: PASS {report['status_counts']['PASS']} | WARN {report['status_counts']['WARN']} | FAIL {report['status_counts']['FAIL']} | INFO {report['status_counts']['INFO']} | MANUAL {report['status_counts']['MANUAL']}</div>
         <div style="color:#555;font-size:13px;">Framework mappings are indicative crosswalks, not evidence of CIS Benchmark conformance or NIST CSF implementation.</div>
       </div>
     </div>
@@ -651,7 +652,7 @@ def main():
         print(f"[+] HTML report written: {html_path}")
 
     score = report["score_percent"]
-    print(f"[i] Platform: {report['platform']}  |  Score: {score if score is not None else 'N/A'}%")
+    print(f"[i] Platform: {report['platform']}  |  Heuristic technical check score: {score if score is not None else 'N/A'}%  |  Coverage: {report['assessment_coverage_percent']}%")
     for r in report["results"]:
         print(f"    [{r['status']:6}] {r['control_id']:9} {r['title']}")
 
