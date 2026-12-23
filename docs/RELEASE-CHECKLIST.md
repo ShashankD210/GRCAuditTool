@@ -51,3 +51,8 @@ The workflow now targets an Environment named `release` and scopes `contents: wr
 ## Current repository note
 
 The historical `GRCAuditTool` release entry has no binary assets. Do not direct users to it for executable downloads. A future versioned release should supersede it with verified artifacts and checksums.
+
+
+## Repository-level security controls
+
+- [ ] Complete [REPOSITORY-SECURITY-SETUP.md](REPOSITORY-SECURITY-SETUP.md): main-branch PR/review/required-check rules, SHA-pinned Actions enforcement, CodeQL, Dependabot, secret scanning, and release Environment protections.
