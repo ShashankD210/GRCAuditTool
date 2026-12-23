@@ -24,6 +24,7 @@ import html
 import json
 import os
 import platform
+import shlex
 import shutil
 import socket
 import subprocess
@@ -36,10 +37,12 @@ VERSION = "1.1.1"
 # --------------------------------------------------------------------------
 
 def run(cmd, timeout=8):
-    """Run a shell command, return (returncode, stdout, stderr). Never raises."""
+    """Run a native command without a shell; return (returncode, stdout, stderr)."""
     try:
+        # Always execute an argument vector; never invoke a shell for audit commands.
+        args = list(cmd) if isinstance(cmd, (list, tuple)) else shlex.split(cmd)
         p = subprocess.run(
-            cmd, shell=isinstance(cmd, str), capture_output=True,
+            args, shell=False, capture_output=True,
             text=True, timeout=timeout
         )
         return p.returncode, (p.stdout or "").strip(), (p.stderr or "").strip()
@@ -283,7 +286,7 @@ def linux_wheel_sudo_members():
     if rc_wheel == 0 and out_wheel.strip():
         lines.append(out_wheel.strip())
     if lines:
-        members = [l.split(":")[-1] for l in lines if l]
+        members = [line.split(":")[-1] for line in lines if line]
         return INFO, f"Privileged group membership: {'; '.join(members) if any(members) else 'none listed'}"
     return MANUAL, "Could not enumerate sudo/wheel group membership."
 
@@ -309,7 +312,7 @@ def _powershell(cmd, timeout=12):
 def windows_firewall():
     rc, out, _ = run("netsh advfirewall show allprofiles state")
     if rc == 0 and out:
-        off = [l for l in out.splitlines() if "State" in l and "OFF" in l.upper()]
+        off = [line for line in out.splitlines() if "State" in line and "OFF" in line.upper()]
         if off:
             return FAIL, "One or more Windows Firewall profiles are OFF."
         if "ON" in out.upper():
@@ -372,7 +375,7 @@ def windows_guest_account():
     rc, out, _ = run("net user Guest")
     if rc == 0 and out:
         if "Account active" in out:
-            line = [l for l in out.splitlines() if "Account active" in l][0]
+            line = [policy_line for policy_line in out.splitlines() if "Account active" in policy_line][0]
             if "No" in line:
                 return PASS, "Built-in Guest account is disabled."
             return FAIL, "Built-in Guest account is enabled."
@@ -384,8 +387,8 @@ def windows_admin_group():
     if rc == 0 and out:
         lines = out.splitlines()
         try:
-            start = next(i for i, l in enumerate(lines) if l.startswith("---")) + 1
-            members = [l.strip() for l in lines[start:] if l.strip() and not l.lower().startswith("the command")]
+            start = next(i for i, row in enumerate(lines) if row.startswith("---")) + 1
+            members = [row.strip() for row in lines[start:] if row.strip() and not row.lower().startswith("the command")]
             return INFO, f"Local Administrators group members: {', '.join(members) if members else 'none parsed'}"
         except StopIteration:
             return INFO, out
@@ -822,13 +825,13 @@ def print_banner(report):
     ]
     if is_admin():
         lines.append("  Mode: ELEVATED / ROOT")
-    box_width = max(len(l) for l in lines) + 6
+    box_width = max(len(line) for line in lines) + 6
     border = "+" + "-" * (box_width - 2) + "+"
     print()
     print(border)
-    for l in lines:
-        pad = box_width - len(l) - 2
-        print("|  " + l + " " * max(pad - 2, 0) + "  |")
+    for line in lines:
+        pad = box_width - len(line) - 2
+        print("|  " + line + " " * max(pad - 2, 0) + "  |")
     print(border)
     print()
 

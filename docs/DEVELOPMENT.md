@@ -12,7 +12,7 @@ python -m pip install -r requirements-dev.txt
 python -m py_compile src/grc_audit.py
 python -m unittest discover -s tests -v
 ruff check src tests
-bandit -r src -ll
+bandit -r src -ll -c .bandit
 coverage run --source=src -m unittest discover -s tests -v
 coverage report -m
 ```
@@ -23,7 +23,7 @@ On Windows PowerShell, activate the environment with `.venv\\Scripts\\Activate.p
 
 The cross-platform test matrix continues to run the unit tests on Ubuntu, Windows, and macOS with Python 3.10 and 3.13. The Ubuntu/Python 3.13 job additionally runs Ruff, Bandit, and coverage reporting. Coverage is initially informational: do not set an arbitrary threshold until the team reviews the measured baseline and adds representative platform fixtures.
 
-Ruff currently enables syntax/import correctness and core pycodestyle/pyflakes checks (`E4`, `E7`, `E9`, `F`). Formatting and stricter typing are intentionally not enforced until existing code has been migrated and reviewed. Bandit scans application source at medium severity and above; any future suppression must include a narrow scope and a documented reason.
+Ruff currently enables syntax/import correctness and core pycodestyle/pyflakes checks (`E4`, `E7`, `E9`, `F`). Formatting and stricter typing are intentionally not enforced until existing code has been migrated and reviewed. Bandit scans application source at medium severity and above. The only current exclusion is B608, a false positive on the static HTML report template; remove it if SQL/query construction is ever introduced.
 
 ## Runtime dependency boundary
 
