@@ -54,15 +54,14 @@ https://www.tenable.com/audits/CIS_Apple_macOS_26_Tahoe_v2.0.0_L1
 
 ## Explicitly not assessed
 
-The remaining Level 1 recommendations are not assessed. These include Remote Management, Time Machine encryption, AirDrop/ AirPlay Receiver only if not effectively managed, Remote Management,
-Time Machine encryption, audit configuration and retention, other access-control recommendations,
-privacy, Apple Intelligence settings, and FileVault's additional
-"cannot be disabled" requirement.
+The remaining Level 1 recommendations are not assessed. These include Remote Management, Time Machine volume encryption, the administrator-password requirement for system-wide preferences, AirDrop/Apple Intelligence and analytics privacy controls beyond the two newly assessed sharing controls, Siri-related controls, menu-bar and Control Center configuration, Universal Control, Help Apple Improve Search, Power Nap, secure hot-corner settings, and additional account/system integrity controls.
 
-The existing FileVault status check is not counted as recommendation 2.6.6:
-it does not prove that FileVault cannot be disabled through effective policy.
-The existing generic update check is also not treated as proof of the distinct
-automatic-update settings.
+Recommendation 2.6.6 now combines the FileVault encryption status with the
+effective `dontAllowFDEDisable` policy. It returns PASS only when both are
+verified; if the policy is not visible through the local preference query, it
+returns MANUAL rather than assuming that FileVault cannot be disabled. The
+generic update indicator is not treated as proof of the distinct automatic-
+update recommendations.
 
 The current macOS CI runner is not a representative managed enterprise Mac.
 CI verifies parsing, profile selection, and command-result handling with
