@@ -1,7 +1,7 @@
 # GRC Audit Tool (Open Source)
 
 A free, cross-platform (Linux / Windows / macOS) command-line utility that runs
-a lightweight, CIS-Benchmark-aligned technical audit of the local machine and
+a lightweight technical audit of the local machine with indicative CIS Controls v8.1 and NIST CSF 2.0 crosswalks, producing
 produces a self-contained **HTML report** and a machine-readable **JSON report**.
 
 - Local-first — no telemetry or report uploads. Package-update checks may contact configured OS update repositories; no audit report data is transmitted.
@@ -27,12 +27,11 @@ Each check returns one of: **PASS**, **WARN**, **FAIL** (scored), or **INFO** /
 **MANUAL** (contextual — not scored, because they need human judgement or
 could not be determined, e.g. due to missing permissions).
 
-The HTML report includes an overall compliance score (% of scored checks that
-PASS) plus full detail per control, organized by category.
+The report includes a heuristic technical check score (PASS divided by PASS + WARN + FAIL), a separate assessment-coverage percentage, status counts, framework crosswalk metadata, and full detail per control. The score is not a compliance percentage or certification.
 
 ## Running from source
 
-If you have Python 3.9+ installed, run the tool directly without building:
+If you have Python 3.10+ installed, run the tool directly without building:
 
 ```bash
 python3 src/grc_audit.py
@@ -67,7 +66,7 @@ single-file executable in `dist/<os>/`:
 build_windows.bat
 ```
 
-Requirements to build: Python 3.9+ on the build machine only (not needed to
+Requirements to build: Python 3.10+ on the build machine only (not needed to
 *run* the resulting executable).
 
 ## Safety and audit limitations
@@ -79,8 +78,7 @@ coverage of some checks, but should be done only when appropriate.
 
 The compliance percentage is a lightweight indicator, not a certification. INFO and
 MANUAL results are excluded from the score; WARN and FAIL results are included.
-Some platform checks are best-effort and must be validated against your actual policy
-and benchmark version.
+Some platform checks are best-effort and must be validated against your actual policy and benchmark version. The CIS Controls v8.1 and NIST CSF 2.0 references are indicative crosswalks only, not official mappings, a full CIS Benchmark mapping, or evidence of framework conformance. Exact CIS Benchmark references require a selected operating-system benchmark, version, profile, and verified test procedure.
 
 The common-port check probes IPv4 loopback only; it is not a full listener inventory or network scan and does not verify services bound only to other interfaces or IPv6.
 
