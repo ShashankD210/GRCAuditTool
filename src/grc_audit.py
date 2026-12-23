@@ -783,12 +783,12 @@ def macos_cis_benchmark_metadata():
         "version": benchmark_version,
         "operating_system_version": product_version,
         "profile": "Level 1",
-        "recommendations_assessed": 22,
-        "recommendations_automated": 20,
+        "recommendations_assessed": 28,
+        "recommendations_automated": 26,
         "recommendations_manual": 2,
         "compliance_claim": False,
         "reference": "https://www.cisecurity.org/benchmark/apple_os",
-    }, "Twenty-two Level 1 recommendations are represented: twenty automated and two manual; remaining recommendations are not assessed."
+    }, "Twenty-eight Level 1 recommendations are represented: twenty-six automated and two manual; remaining recommendations are not assessed."
 
 
 def _macos_cis_level1_check(recommendation_id, title, func, evidence_source):
@@ -955,6 +955,78 @@ def macos_cis_internet_sharing_disabled():
     if "enabled=1" in normalized or "enabled=true" in normalized:
         return FAIL, "Internet Sharing NAT is enabled."
     return MANUAL, "Internet Sharing NAT output did not contain a recognizable Enabled value."
+
+
+def macos_cis_airdrop_disabled():
+    status, detail = _macos_preference_bool(
+        "/Library/Preferences/com.apple.applicationaccess", "allowAirDrop"
+    )
+    if status == PASS:
+        return FAIL, "The effective application-access policy allows AirDrop."
+    if status == FAIL:
+        return PASS, "The effective application-access policy disables AirDrop."
+    return MANUAL, detail
+
+
+def macos_cis_airplay_receiver_disabled():
+    status, detail = _macos_preference_bool(
+        "/Library/Preferences/com.apple.applicationaccess", "allowAirPlayIncomingRequests"
+    )
+    if status == PASS:
+        return FAIL, "The effective application-access policy allows incoming AirPlay requests."
+    if status == FAIL:
+        return PASS, "The effective application-access policy disables incoming AirPlay requests."
+    return MANUAL, detail
+
+
+def macos_cis_network_time_enabled():
+    rc, out, _ = run(["/usr/sbin/systemsetup", "-getusingnetworktime"])
+    normalized = out.strip().lower()
+    if rc == 0 and normalized.endswith(": on"):
+        return PASS, "Automatic network time synchronization is enabled."
+    if rc == 0 and normalized.endswith(": off"):
+        return FAIL, "Automatic network time synchronization is disabled."
+    return MANUAL, "Could not determine automatic network time synchronization; elevated access may be required."
+
+
+def macos_cis_timed_service_enabled():
+    rc, out, _ = run(["/bin/launchctl", "print", "system/com.apple.timed"])
+    if rc == 0 and out.strip():
+        return PASS, "The system timed service is loaded and queryable."
+    disabled_rc, disabled_out, _ = run(["/bin/launchctl", "print-disabled", "system"])
+    if disabled_rc == 0 and "com.apple.timed" in disabled_out.lower() and "=> disabled" in disabled_out.lower():
+        return FAIL, "The system timed service is explicitly disabled in launchd policy."
+    return MANUAL, "Could not establish whether the system timed service is enabled."
+
+
+def macos_cis_wake_for_network_disabled():
+    rc, out, _ = run(["/usr/bin/pmset", "-g", "custom"])
+    if rc != 0 or not out.strip():
+        return MANUAL, "Could not query power-management settings for Wake for Network Access."
+    values = [
+        line.strip().split()[-1]
+        for line in out.splitlines()
+        if line.strip().lower().startswith("womp ")
+    ]
+    if not values:
+        return MANUAL, "Power-management output did not include a womp value."
+    if any(value != "0" for value in values):
+        return FAIL, f"Wake for Network Access is enabled for one or more power profiles (womp={values})."
+    return PASS, "Wake for Network Access is disabled in all reported power profiles."
+
+
+def macos_cis_filevault_enabled_and_locked():
+    filevault_status, filevault_detail = macos_filevault()
+    if filevault_status != PASS:
+        return filevault_status, filevault_detail
+    policy_status, policy_detail = _macos_preference_bool(
+        "/Library/Preferences/com.apple.MCX", "dontAllowFDEDisable"
+    )
+    if policy_status == PASS:
+        return PASS, "FileVault is enabled and the effective policy prevents it from being disabled."
+    if policy_status == FAIL:
+        return FAIL, "FileVault is enabled, but policy does not prevent it from being disabled."
+    return MANUAL, f"FileVault is enabled, but the effective dontAllowFDEDisable policy could not be verified. {policy_detail}"
 
 
 def macos_cis_login_banner_manual():
@@ -1272,6 +1344,42 @@ MACOS_CIS_LEVEL1_CHECKS = [
         "Ensure Users' Accounts Do Not Have a Password Hint",
         macos_cis_user_password_hints_absent,
         "dscl . -list /Users hint (read-only)",
+    ),
+    _macos_cis_level1_check(
+        "2.3.1.1",
+        "Ensure AirDrop Is Disabled When Not Actively Transferring Files",
+        macos_cis_airdrop_disabled,
+        "defaults read /Library/Preferences/com.apple.applicationaccess allowAirDrop",
+    ),
+    _macos_cis_level1_check(
+        "2.3.1.2",
+        "Ensure AirPlay Receiver Is Disabled",
+        macos_cis_airplay_receiver_disabled,
+        "defaults read /Library/Preferences/com.apple.applicationaccess allowAirPlayIncomingRequests",
+    ),
+    _macos_cis_level1_check(
+        "2.3.2.1",
+        "Ensure Set Time and Date Automatically Is Enabled",
+        macos_cis_network_time_enabled,
+        "/usr/sbin/systemsetup -getusingnetworktime",
+    ),
+    _macos_cis_level1_check(
+        "2.3.2.2",
+        "Ensure the Time Service Is Enabled",
+        macos_cis_timed_service_enabled,
+        "/bin/launchctl print system/com.apple.timed",
+    ),
+    _macos_cis_level1_check(
+        "2.6.6",
+        "Ensure FileVault Is Enabled and Cannot Be Disabled",
+        macos_cis_filevault_enabled_and_locked,
+        "fdesetup status plus dontAllowFDEDisable effective preference",
+    ),
+    _macos_cis_level1_check(
+        "2.10.3",
+        "Ensure Wake for Network Access Is Disabled",
+        macos_cis_wake_for_network_disabled,
+        "/usr/bin/pmset -g custom (all reported womp values)",
     ),
 ]
 

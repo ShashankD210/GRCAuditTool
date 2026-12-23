@@ -534,7 +534,7 @@ class MacOSCISLevel1Tests(unittest.TestCase):
         self.assertEqual(metadata["version"], "2.0.0")
         self.assertEqual(metadata["profile"], "Level 1")
         self.assertFalse(metadata["compliance_claim"])
-        self.assertEqual(metadata["recommendations_assessed"], 22)
+        self.assertEqual(metadata["recommendations_assessed"], 28)
 
     def test_unsupported_macos_version_requires_manual_profile_selection(self):
         with patch.object(grc_audit, "run", return_value=(0, "13.6.4", "")):
@@ -550,11 +550,11 @@ class MacOSCISLevel1Tests(unittest.TestCase):
         self.assertIsNone(metadata)
         self.assertIn("Could not determine", detail)
 
-    def test_all_twenty_two_recommendations_have_level1_metadata(self):
+    def test_all_twenty_eight_recommendations_have_level1_metadata(self):
         self.assertEqual(
             [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS],
             ["2.2.1", "2.6.5", "2.2.2", "2.3.3.1", "2.3.3.4",
-             "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "2.3.3.2", "2.3.3.3", "2.3.3.6", "2.3.3.7", "2.3.3.10", "2.11.1", "2.11.2", "2.11.3", "2.11.4", "2.11.5", "2.12.1"],
+             "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "2.3.3.2", "2.3.3.3", "2.3.3.6", "2.3.3.7", "2.3.3.10", "2.11.1", "2.11.2", "2.11.3", "2.11.4", "2.11.5", "2.12.1", "2.3.1.1", "2.3.1.2", "2.3.2.1", "2.3.2.2", "2.6.6", "2.10.3"],
         )
         for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS:
             self.assertEqual(check.benchmark["profile"], "Level 1")
@@ -622,14 +622,14 @@ class MacOSTahoeSoftwareUpdateTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         for recommendation_id in ("1.1", "1.2", "1.3", "1.4", "1.5", "1.6"):
             self.assertIn(recommendation_id, ids)
-        self.assertEqual(len(ids), 22)
+        self.assertEqual(len(ids), 28)
 
     def test_softwareupdate_no_pending_updates_passes(self):
         with patch.object(grc_audit, "run", return_value=(0, "No new software available.", "")):
             self.assertEqual(grc_audit.macos_cis_software_updates_installed()[0], grc_audit.PASS)
 
     def test_softwareupdate_pending_updates_fail(self):
-        output = "Software Update found the following new or updated software:\\n* Label: macOS Tahoe Update"
+        output = "Software Update found the following new or updated software:\n* Label: macOS Tahoe Update"
         with patch.object(grc_audit, "run", return_value=(0, output, "")):
             self.assertEqual(grc_audit.macos_cis_software_updates_installed()[0], grc_audit.FAIL)
 
@@ -664,7 +664,7 @@ class MacOSTahoeSharingServiceTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         for recommendation_id in ("2.3.3.2", "2.3.3.3", "2.3.3.6", "2.3.3.7", "2.3.3.10"):
             self.assertIn(recommendation_id, ids)
-        self.assertEqual(len(ids), 22)
+        self.assertEqual(len(ids), 28)
 
     def test_file_sharing_launchd_disabled_passes_enabled_fails_missing_manual(self):
         with patch.object(grc_audit, "run", return_value=(0, '"com.apple.smbd" => disabled', "")):
@@ -711,7 +711,7 @@ class MacOSTahoeScreenLockTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         self.assertIn("2.11.1", ids)
         self.assertIn("2.11.2", ids)
-        self.assertEqual(len(ids), 22)
+        self.assertEqual(len(ids), 28)
 
     def test_screen_saver_interval_threshold(self):
         with patch.object(grc_audit, "run", return_value=(0, "900", "")):
@@ -756,7 +756,7 @@ class MacOSTahoeLoginPolicyTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         for recommendation_id in ("2.11.3", "2.11.4", "2.11.5", "2.12.1"):
             self.assertIn(recommendation_id, ids)
-        self.assertEqual(len(ids), 22)
+        self.assertEqual(len(ids), 28)
 
     def test_login_banner_remains_manual_even_when_text_is_present(self):
         with patch.object(grc_audit, "run", return_value=(0, "Authorized use only.", "")):
@@ -785,6 +785,65 @@ class MacOSTahoeLoginPolicyTests(unittest.TestCase):
             self.assertEqual(grc_audit.macos_cis_user_password_hints_absent()[0], grc_audit.FAIL)
         with patch.object(grc_audit, "run", return_value=(1, "", "permission denied")):
             self.assertEqual(grc_audit.macos_cis_user_password_hints_absent()[0], grc_audit.MANUAL)
+
+
+
+class MacOSTahoeAirDropTimeAndFileVaultTests(unittest.TestCase):
+    def test_new_recommendations_are_registered(self):
+        ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
+        for recommendation_id in ("2.3.1.1", "2.3.1.2", "2.3.2.1", "2.3.2.2", "2.6.6", "2.10.3"):
+            self.assertIn(recommendation_id, ids)
+        self.assertEqual(len(ids), 28)
+
+    def test_airdrop_and_airplay_profile_flags_are_inverted_correctly(self):
+        with patch.object(grc_audit, "_macos_preference_bool", return_value=(grc_audit.FAIL, "false")):
+            self.assertEqual(grc_audit.macos_cis_airdrop_disabled()[0], grc_audit.PASS)
+            self.assertEqual(grc_audit.macos_cis_airplay_receiver_disabled()[0], grc_audit.PASS)
+        with patch.object(grc_audit, "_macos_preference_bool", return_value=(grc_audit.PASS, "true")):
+            self.assertEqual(grc_audit.macos_cis_airdrop_disabled()[0], grc_audit.FAIL)
+            self.assertEqual(grc_audit.macos_cis_airplay_receiver_disabled()[0], grc_audit.FAIL)
+        with patch.object(grc_audit, "_macos_preference_bool", return_value=(grc_audit.MANUAL, "missing")):
+            self.assertEqual(grc_audit.macos_cis_airdrop_disabled()[0], grc_audit.MANUAL)
+
+    def test_network_time_on_passes_off_fails_and_error_manual(self):
+        with patch.object(grc_audit, "run", return_value=(0, "Network Time: On", "")):
+            self.assertEqual(grc_audit.macos_cis_network_time_enabled()[0], grc_audit.PASS)
+        with patch.object(grc_audit, "run", return_value=(0, "Network Time: Off", "")):
+            self.assertEqual(grc_audit.macos_cis_network_time_enabled()[0], grc_audit.FAIL)
+        with patch.object(grc_audit, "run", return_value=(1, "", "permission")):
+            self.assertEqual(grc_audit.macos_cis_network_time_enabled()[0], grc_audit.MANUAL)
+
+    def test_timed_service_loaded_passes_and_unknown_is_manual(self):
+        with patch.object(grc_audit, "run", return_value=(0, "state = running", "")):
+            self.assertEqual(grc_audit.macos_cis_timed_service_enabled()[0], grc_audit.PASS)
+        with patch.object(grc_audit, "run", side_effect=[
+            (1, "", "not loaded"), (0, "disabled services = { }", "")
+        ]):
+            self.assertEqual(grc_audit.macos_cis_timed_service_enabled()[0], grc_audit.MANUAL)
+        with patch.object(grc_audit, "run", side_effect=[
+            (1, "", "not loaded"), (0, '"com.apple.timed" => disabled', "")
+        ]):
+            self.assertEqual(grc_audit.macos_cis_timed_service_enabled()[0], grc_audit.FAIL)
+
+    def test_wake_for_network_access_requires_all_profiles_disabled(self):
+        with patch.object(grc_audit, "run", return_value=(0, "Battery Power:\nwomp 0\nAC Power:\nwomp 0", "")):
+            self.assertEqual(grc_audit.macos_cis_wake_for_network_disabled()[0], grc_audit.PASS)
+        with patch.object(grc_audit, "run", return_value=(0, "Battery Power:\nwomp 0\nAC Power:\nwomp 1", "")):
+            self.assertEqual(grc_audit.macos_cis_wake_for_network_disabled()[0], grc_audit.FAIL)
+        with patch.object(grc_audit, "run", return_value=(0, "No womp data", "")):
+            self.assertEqual(grc_audit.macos_cis_wake_for_network_disabled()[0], grc_audit.MANUAL)
+
+    def test_filevault_control_requires_encryption_and_disable_lock(self):
+        with patch.object(grc_audit, "macos_filevault", return_value=(grc_audit.PASS, "FileVault is on.")), patch.object(
+            grc_audit, "_macos_preference_bool", return_value=(grc_audit.PASS, "locked")
+        ):
+            self.assertEqual(grc_audit.macos_cis_filevault_enabled_and_locked()[0], grc_audit.PASS)
+        with patch.object(grc_audit, "macos_filevault", return_value=(grc_audit.PASS, "FileVault is on.")), patch.object(
+            grc_audit, "_macos_preference_bool", return_value=(grc_audit.MANUAL, "policy missing")
+        ):
+            self.assertEqual(grc_audit.macos_cis_filevault_enabled_and_locked()[0], grc_audit.MANUAL)
+        with patch.object(grc_audit, "macos_filevault", return_value=(grc_audit.FAIL, "FileVault is off.")):
+            self.assertEqual(grc_audit.macos_cis_filevault_enabled_and_locked()[0], grc_audit.FAIL)
 
 if __name__ == "__main__":
     unittest.main()
