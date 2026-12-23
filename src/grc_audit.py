@@ -105,6 +105,10 @@ class Check:
             "detail": detail,
             "mappings": CONTROL_MAPPINGS.get(self.control_id, {}),
             "benchmark": self.benchmark,
+            "evidence": {
+                "source": self.benchmark.get("evidence_source", "Check-specific native query; see evidence detail"),
+                "captured_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            },
         }
 
 
@@ -1833,7 +1837,7 @@ def render_html(report):
               <td class="mono">{html.escape(r['control_id'])}</td>
               <td>{html.escape(r['title'])}</td>
               <td><span class="badge" style="color:{color};background:{bg};border:1px solid {color}33;">{r['status']}</span></td>
-              <td>{html.escape(r['detail'])}</td>
+              <td>{html.escape(r['detail'])}<br><small>Evidence source: {html.escape(str(r.get('evidence', {}).get('source', 'not recorded')))}; captured: {html.escape(str(r.get('evidence', {}).get('captured_at_utc', 'not recorded')))}</small></td>
               <td><span class="badge">{html.escape(mapping_status)}</span><br>{html.escape(mapping_detail)}</td>
             </tr>"""
         sections += f"""
