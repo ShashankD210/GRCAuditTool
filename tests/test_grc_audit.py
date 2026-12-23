@@ -166,10 +166,13 @@ class Windows11CISLevel1Tests(unittest.TestCase):
             "PasswordComplexity": "1",
             "RelaxMinimumPasswordLengthLimits": 1,
             "ClearTextPassword": "0",
+            "LockoutDuration": "30",
+            "LockoutBadCount": "5",
+            "ResetLockoutCount": "30",
         }
         with patch.object(grc_audit, "_windows_cis_account_policy_snapshot", return_value=(values, "")):
             results = [check.run() for check in grc_audit.WINDOWS_CIS_LEVEL1_ACCOUNT_POLICY_CHECKS]
-        self.assertEqual([result["status"] for result in results], [grc_audit.PASS] * 10 + [grc_audit.MANUAL])
+        self.assertEqual([result["status"] for result in results], [grc_audit.PASS] * 9 + [grc_audit.MANUAL, grc_audit.PASS])
         self.assertEqual([result["benchmark"]["recommendation_id"] for result in results], expected)
 
     def test_lockout_threshold_passes_with_one_to_five_attempts(self):
@@ -181,6 +184,15 @@ class Windows11CISLevel1Tests(unittest.TestCase):
         for value in ("0", "6"):
             with patch.object(grc_audit, "_windows_cis_account_policy_snapshot", return_value=({"LockoutBadCount": value}, "")):
                 status, _ = grc_audit._windows_cis_numeric_policy_check("LockoutBadCount", "1–5 attempts", lambda number: 1 <= number <= 5)
+            self.assertEqual(status, grc_audit.FAIL)
+
+    def test_lockout_duration_and_reset_counter_require_at_least_fifteen_minutes(self):
+        for setting in ("LockoutDuration", "ResetLockoutCount"):
+            with patch.object(grc_audit, "_windows_cis_account_policy_snapshot", return_value=({setting: "15"}, "")):
+                status, _ = grc_audit._windows_cis_numeric_policy_check(setting, "15 or more minutes", lambda value: value >= 15)
+            self.assertEqual(status, grc_audit.PASS)
+            with patch.object(grc_audit, "_windows_cis_account_policy_snapshot", return_value=({setting: "0"}, "")):
+                status, _ = grc_audit._windows_cis_numeric_policy_check(setting, "15 or more minutes", lambda value: value >= 15)
             self.assertEqual(status, grc_audit.FAIL)
 
     def test_administrator_lockout_recommendation_remains_manual(self):
