@@ -54,6 +54,108 @@ class AuditContextTests(unittest.TestCase):
 
 
 
+class Windows11CISLevel1Tests(unittest.TestCase):
+    def test_enterprise_edition_selects_enterprise_benchmark(self):
+        with patch.object(grc_audit, "_powershell", return_value=(
+            0, '{"edition_id":"Enterprise","product_name":"Windows 11 Enterprise","build":26100}', ""
+        )):
+            status, metadata, _ = grc_audit.windows_cis_benchmark_metadata()
+        self.assertEqual(status, grc_audit.PASS)
+        self.assertEqual(metadata["benchmark"], "CIS Microsoft Windows 11 Enterprise Benchmark")
+        self.assertEqual(metadata["version"], "5.1.1")
+        self.assertEqual(metadata["profile"], "Level 1")
+
+    def test_professional_edition_selects_standalone_benchmark(self):
+        with patch.object(grc_audit, "_powershell", return_value=(
+            0, '{"edition_id":"Professional","product_name":"Windows 11 Pro","build":26100}', ""
+        )):
+            status, metadata, _ = grc_audit.windows_cis_benchmark_metadata()
+        self.assertEqual(status, grc_audit.PASS)
+        self.assertEqual(metadata["benchmark"], "CIS Microsoft Windows 11 Stand-alone Benchmark")
+        self.assertEqual(metadata["version"], "5.0.1")
+
+    def test_unknown_edition_requires_manual_profile_selection(self):
+        with patch.object(grc_audit, "_powershell", return_value=(
+            0, '{"edition_id":"IoTEnterprise","product_name":"Windows 11 IoT Enterprise","build":26100}', ""
+        )):
+            status, metadata, detail = grc_audit.windows_cis_benchmark_metadata()
+        self.assertEqual(status, grc_audit.MANUAL)
+        self.assertIsNone(metadata)
+        self.assertIn("not mapped", detail)
+
+    def test_windows_10_is_not_assessed_as_windows_11(self):
+        with patch.object(grc_audit, "_powershell", return_value=(
+            0, '{"edition_id":"Professional","product_name":"Windows 10 Pro","build":19045}', ""
+        )):
+            status, metadata, detail = grc_audit.windows_cis_benchmark_metadata()
+        self.assertEqual(status, grc_audit.MANUAL)
+        self.assertIsNone(metadata)
+        self.assertIn("not applicable", detail)
+
+    def test_secedit_policy_export_parses_json_snapshot(self):
+        sample = {
+            "PasswordHistorySize": "24",
+            "MaximumPasswordAge": "90",
+            "MinimumPasswordAge": "1",
+            "MinimumPasswordLength": "14",
+            "PasswordComplexity": "1",
+            "ClearTextPassword": "0",
+            "RelaxMinimumPasswordLengthLimits": 1,
+        }
+        with patch.object(grc_audit, "_powershell", return_value=(0, __import__("json").dumps(sample), "")):
+            grc_audit._windows_cis_password_policy_snapshot.cache_clear()
+            values, error = grc_audit._windows_cis_password_policy_snapshot()
+        self.assertEqual(values, sample)
+        self.assertEqual(error, "")
+        grc_audit._windows_cis_password_policy_snapshot.cache_clear()
+
+    def test_password_policy_query_failure_is_manual(self):
+        with patch.object(grc_audit, "_windows_cis_password_policy_snapshot", return_value=(None, "secedit failed")):
+            status, detail = grc_audit._windows_cis_password_check(
+                "PasswordHistorySize", "24 or more", lambda value: value >= 24
+            )
+        self.assertEqual(status, grc_audit.MANUAL)
+        self.assertIn("secedit failed", detail)
+
+    def test_password_history_threshold_passes_and_fails(self):
+        with patch.object(grc_audit, "_windows_cis_password_policy_snapshot", return_value=({"PasswordHistorySize": "24"}, "")):
+            status, _ = grc_audit._windows_cis_password_check("PasswordHistorySize", "24 or more", lambda value: value >= 24)
+        self.assertEqual(status, grc_audit.PASS)
+        with patch.object(grc_audit, "_windows_cis_password_policy_snapshot", return_value=({"PasswordHistorySize": "10"}, "")):
+            status, _ = grc_audit._windows_cis_password_check("PasswordHistorySize", "24 or more", lambda value: value >= 24)
+        self.assertEqual(status, grc_audit.FAIL)
+
+    def test_reversible_encryption_disabled_is_pass(self):
+        with patch.object(grc_audit, "_windows_cis_password_policy_snapshot", return_value=({"ClearTextPassword": "0"}, "")):
+            status, _ = grc_audit._windows_cis_password_check("ClearTextPassword", "Disabled (0)", lambda value: value == 0)
+        self.assertEqual(status, grc_audit.PASS)
+
+    def test_cis_benchmark_results_do_not_change_heuristic_score(self):
+        metadata = {
+            "benchmark": "CIS Microsoft Windows 11 Enterprise Benchmark",
+            "version": "5.1.1",
+            "profile": "Level 1",
+            "compliance_claim": False,
+        }
+        benchmark_check = grc_audit.Check(
+            "1.1.1", "Password history", "CIS Windows 11 Benchmark — Level 1",
+            lambda: (grc_audit.PASS, "test evidence"),
+            benchmark={"authority": "CIS", "profile": "Level 1", "recommendation_id": "1.1.1"},
+        )
+        with patch.object(grc_audit.platform, "system", return_value="Windows"), \
+             patch.object(grc_audit, "windows_cis_benchmark_metadata", return_value=(grc_audit.PASS, metadata, "selected")), \
+             patch.object(grc_audit, "WINDOWS_CHECKS", []), \
+             patch.object(grc_audit, "WINDOWS_CIS_LEVEL1_PASSWORD_CHECKS", [benchmark_check]), \
+             patch.object(grc_audit, "c_hostname_os", return_value=(grc_audit.INFO, "host")), \
+             patch.object(grc_audit, "c_architecture", return_value=(grc_audit.INFO, "arch")), \
+             patch.object(grc_audit, "c_admin_privileges", return_value=(grc_audit.INFO, "user")), \
+             patch.object(grc_audit, "c_open_ports_localhost", return_value=(grc_audit.INFO, "ports")):
+            report = grc_audit.build_results()
+        self.assertIsNone(report["score_percent"])
+        self.assertEqual(report["status_counts"]["PASS"], 1)
+        self.assertEqual(report["framework_metadata"]["cis_benchmarks"]["version"], "5.1.1")
+
+
 class WindowsBitLockerTests(unittest.TestCase):
     @patch.object(grc_audit, "_powershell", return_value=(0, '[{"MountPoint":"C:","VolumeType":"OperatingSystem","VolumeStatus":"FullyEncrypted","ProtectionStatus":"On"},{"MountPoint":"D:","VolumeType":"FixedData","VolumeStatus":"FullyEncrypted","ProtectionStatus":"On"}]', ""))
     def test_all_fixed_volumes_encrypted_and_protected(self, _powershell):
