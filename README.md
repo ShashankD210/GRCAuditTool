@@ -1,8 +1,7 @@
 # GRC Audit Tool (Open Source)
 
 A free, cross-platform (Linux / Windows / macOS) command-line utility that runs
-a lightweight technical audit of the local machine with indicative CIS Controls v8.1 and NIST CSF 2.0 crosswalks, producing
-produces a self-contained **HTML report** and a machine-readable **JSON report**.
+a lightweight technical audit of the local machine with indicative CIS Controls v8.1 and NIST CSF 2.0 crosswalks, and produces a self-contained **HTML report** and a machine-readable **JSON report**.
 
 - Local-first — no telemetry or report uploads. Package-update checks may contact configured OS update repositories; no audit report data is transmitted.
 - Pure Python standard library — reads status from native OS tools already on
