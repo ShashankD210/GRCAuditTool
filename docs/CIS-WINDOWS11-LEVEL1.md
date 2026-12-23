@@ -29,6 +29,8 @@ The tool evaluates eleven account-policy recommendations across sections 1.1 and
 | 1.2.3 | Allow Administrator account lockout enabled | Manual local/domain policy review |
 | 1.2.4 | Reset account lockout counter after at least 15 minutes | Effective local security policy export |
 
+The duration and reset-counter checks also validate that the lockout duration is not shorter than the reset interval when both values are readable.
+
 The checks use a read-only `secedit /export` operation and a registry read. CI also runs a live Windows-host smoke test of the export/parser on a Windows runner. They do not apply, remediate, or change security policy. The exported temporary file is deleted after parsing. The account-lockout checks do not validate whether local settings are overridden by domain Group Policy or MDM; central policy provenance remains a manual evidence task. Some policy values may be governed by domain Group Policy or MDM; the effective local export is evidence of the locally effective policy at audit time, but centrally managed policy provenance is not established.
 
 ## Status semantics
