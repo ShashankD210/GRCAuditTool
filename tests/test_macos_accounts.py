@@ -10,8 +10,8 @@ import grc_audit
 class MacOSLocalAccountInventoryTests(unittest.TestCase):
     def test_inventory_reports_uid_500_and_above_and_direct_admins(self):
         with patch.object(grc_audit, 'run', side_effect=[
-            (0, 'root 0\\n_daemon 1\\nalice 501\\nbob 502\\n_shared 503', ''),
-            (0, 'GroupMembership: root alice\\n', ''),
+            (0, 'root 0\n_daemon 1\nalice 501\nbob 502\n_shared 503', ''),
+            (0, 'GroupMembership: root alice\n', ''),
         ]):
             status, detail = grc_audit.macos_local_account_inventory()
         self.assertEqual(status, grc_audit.INFO)
