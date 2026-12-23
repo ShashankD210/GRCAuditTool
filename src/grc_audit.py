@@ -67,8 +67,8 @@ CONTROL_MAPPINGS = {
     "ENC-01": {"cis_controls_v8_1": ["3.6"], "nist_csf_2_0": ["PR.DS-01"], "rationale": "Encryption at rest supports protection of stored data."},
     "LOG-01": {"cis_controls_v8_1": ["8.2"], "nist_csf_2_0": ["DE.CM-01"], "rationale": "Audit logging supports security-event monitoring."},
     "PATCH-01": {"cis_controls_v8_1": ["7.3"], "nist_csf_2_0": ["PR.PS-02"], "rationale": "Operating-system update status supports software maintenance."},
-    "ACC-01": {"cis_controls_v8_1": ["6.2"], "nist_csf_2_0": ["PR.AA-05"], "rationale": "Restricting remote privileged login supports access-permission management."},
-    "ACC-02": {"cis_controls_v8_1": ["5.2"], "nist_csf_2_0": ["PR.AA-01"], "rationale": "Password policy evidence supports identity and credential management."},
+    "ACC-06": {"cis_controls_v8_1": [], "nist_csf_2_0": ["PR.AA-05"], "rationale": "Restricting remote privileged login supports access-permission management."},
+    "ACC-07": {"cis_controls_v8_1": [], "nist_csf_2_0": ["PR.AA-01"], "rationale": "Password aging configuration is a limited credential-policy indicator."},
     "ACC-03": {"cis_controls_v8_1": ["5.1", "6.8"], "nist_csf_2_0": ["PR.AA-05"], "rationale": "Privileged-account inventory and review support access governance."},
     "ACC-04": {"cis_controls_v8_1": ["4.3"], "nist_csf_2_0": ["PR.AA-05"], "rationale": "Automatic session locking reduces unattended-session exposure."},
     "ACC-05": {"cis_controls_v8_1": ["5.1"], "nist_csf_2_0": ["PR.AA-01"], "rationale": "Guest-account state is an account-management indicator."},
@@ -266,8 +266,8 @@ LINUX_CHECKS = [
     Check("ENC-01", "Disk encryption (LUKS) in use", "Encryption", linux_disk_encryption),
     Check("LOG-01", "Audit logging (auditd) enabled", "Logging & Auditing", linux_auditd),
     Check("PATCH-01", "OS package updates are current", "Patch Management", linux_updates_pending),
-    Check("ACC-01", "SSH root login restricted", "Access Control", linux_root_login_ssh),
-    Check("ACC-02", "Password aging policy configured", "Access Control", linux_password_aging),
+    Check("ACC-06", "SSH root login restricted", "Access Control", linux_root_login_ssh),
+    Check("ACC-07", "Password aging policy configured", "Access Control", linux_password_aging),
     Check("ACC-03", "Privileged group membership reviewed", "Access Control", linux_wheel_sudo_members),
 ]
 
@@ -291,14 +291,35 @@ def windows_firewall():
 
 
 def windows_bitlocker():
-    rc, out, _ = run("manage-bde -status")
-    if rc == 0 and out:
-        if "Fully Encrypted" in out:
-            return PASS, "BitLocker reports at least one fully encrypted volume."
-        if "Protection On" in out:
-            return PASS, "BitLocker protection is on for at least one volume."
-        return WARN, "BitLocker is present but no volume appears fully encrypted/protected."
-    return MANUAL, "manage-bde not available or requires elevated privileges — verify BitLocker status manually."
+    command = (
+        "Get-BitLockerVolume | Where-Object { $_.VolumeType -in @('OperatingSystem','FixedData') } "
+        "| Select-Object MountPoint,VolumeType,VolumeStatus,ProtectionStatus | ConvertTo-Json -Compress"
+    )
+    rc, out, _ = _powershell(command, timeout=25)
+    if rc != 0 or not out.strip():
+        return MANUAL, "Could not enumerate fixed BitLocker volumes; verify manually with suitable permissions."
+    try:
+        volumes = json.loads(out)
+        if isinstance(volumes, dict):
+            volumes = [volumes]
+        if not isinstance(volumes, list) or not volumes:
+            return MANUAL, "No fixed OS/data volumes were returned by BitLocker; applicability requires manual verification."
+        incomplete, unprotected = [], []
+        for volume in volumes:
+            mount = str(volume.get("MountPoint") or "unknown volume")
+            state = str(volume.get("VolumeStatus") or "").lower().replace(" ", "")
+            protection = str(volume.get("ProtectionStatus") or "").lower()
+            if not state or not protection:
+                incomplete.append(mount)
+            elif state != "fullyencrypted" or protection != "on":
+                unprotected.append(mount)
+        if incomplete:
+            return MANUAL, "BitLocker state could not be fully interpreted for: " + ", ".join(incomplete)
+        if unprotected:
+            return FAIL, "BitLocker is not fully encrypted with protection ON for all fixed OS/data volumes: " + ", ".join(unprotected)
+        return PASS, f"BitLocker reports full encryption and protection ON for all {len(volumes)} fixed OS/data volume(s)."
+    except (ValueError, TypeError, AttributeError):
+        return MANUAL, "BitLocker returned an unexpected response; verify all fixed volumes manually."
 
 
 def windows_defender():
@@ -358,9 +379,9 @@ WINDOWS_CHECKS = [
     Check("ENC-01", "BitLocker disk encryption enabled", "Encryption", windows_bitlocker),
     Check("EPP-01", "Windows Defender antivirus enabled", "Endpoint Protection", windows_defender),
     Check("PATCH-01", "Recent OS update history available", "Patch Management", windows_updates),
-    Check("ACC-01", "Built-in Guest account disabled", "Access Control", windows_guest_account),
-    Check("ACC-02", "Local Administrators group reviewed", "Access Control", windows_admin_group),
-    Check("ACC-03", "Screen-lock timeout configured", "Access Control", windows_screen_lock),
+    Check("ACC-05", "Built-in Guest account disabled", "Access Control", windows_guest_account),
+    Check("ACC-03", "Local Administrators group reviewed", "Access Control", windows_admin_group),
+    Check("ACC-04", "Screen-lock timeout configured", "Access Control", windows_screen_lock),
 ]
 
 # --------------------------------------------------------------------------
@@ -435,8 +456,8 @@ MACOS_CHECKS = [
     Check("EPP-01", "Gatekeeper enabled", "Endpoint Protection", macos_gatekeeper),
     Check("EPP-02", "System Integrity Protection (SIP) enabled", "Endpoint Protection", macos_sip),
     Check("PATCH-01", "No pending macOS software updates", "Patch Management", macos_software_update),
-    Check("ACC-01", "Guest account disabled", "Access Control", macos_guest_account),
-    Check("ACC-02", "Screen-lock password required", "Access Control", macos_screen_lock),
+    Check("ACC-05", "Guest account disabled", "Access Control", macos_guest_account),
+    Check("ACC-04", "Screen-lock password required", "Access Control", macos_screen_lock),
 ]
 
 # --------------------------------------------------------------------------
