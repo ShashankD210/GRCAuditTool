@@ -711,7 +711,7 @@ class MacOSTahoeScreenLockTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         self.assertIn("2.11.1", ids)
         self.assertIn("2.11.2", ids)
-        self.assertEqual(len(ids), 18)
+        self.assertEqual(len(ids), 22)
 
     def test_screen_saver_interval_threshold(self):
         with patch.object(grc_audit, "run", return_value=(0, "900", "")):
