@@ -598,7 +598,7 @@ def _windows_cis_benchmark_check(recommendation_id, title, setting, requirement,
         benchmark={
             "authority": "CIS",
             "benchmark_family": "Microsoft Windows 11",
-            "profile": profile,
+            "profile": "Level 1",
             "recommendation_id": recommendation_id,
             "evidence_source": "secedit effective local security policy export / SAM policy registry",
         },
@@ -614,7 +614,7 @@ def _windows_server_2022_cis_check(recommendation_id, title, setting, requiremen
         benchmark={
             "authority": "CIS",
             "benchmark_family": "Microsoft Windows Server 2022",
-            "profile": "Level 1",
+            "profile": profile,
             "recommendation_id": recommendation_id,
             "evidence_source": "secedit effective local security policy export / SAM policy registry",
         },
