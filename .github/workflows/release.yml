@@ -55,9 +55,6 @@ jobs:
       - name: Build executable (Windows)
         if: matrix.os == 'windows-latest'
         run: cmd /c build_windows.bat
-      - name: Build executable (macOS)
-        if: matrix.os == 'macos-latest'
-        run: bash build_macos.sh
       - name: Verify macOS signing and notarization secrets
         if: matrix.os == 'macos-latest'
         env:
@@ -77,6 +74,9 @@ jobs:
           test -n "$MACOS_NOTARY_APPLE_ID" || { echo 'Missing Apple ID for notarization'; exit 1; }
           test -n "$MACOS_NOTARY_APP_PASSWORD" || { echo 'Missing Apple app-specific password'; exit 1; }
           test -n "$MACOS_NOTARY_TEAM_ID" || { echo 'Missing Apple Developer Team ID'; exit 1; }
+      - name: Build executable (macOS)
+        if: matrix.os == 'macos-latest'
+        run: bash build_macos.sh
       - name: Import Developer ID certificate
         if: matrix.os == 'macos-latest'
         env:
