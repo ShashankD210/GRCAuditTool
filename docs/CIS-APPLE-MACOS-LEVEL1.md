@@ -14,8 +14,8 @@ https://www.tenable.com/audits/CIS_Apple_macOS_26_Tahoe_v2.0.0_L1
 
 ## Implemented recommendations
 
-The current implementation represents eighteen recommendations: seventeen automated
-checks and one manual MDM/DDM review. All automated checks are read-only.
+The current implementation represents twenty-two recommendations: twenty automated
+checks and two manual reviews. All automated checks are read-only.
 
 | ID | Requirement | Evidence | Limitation |
 |---|---|---|---|
@@ -37,6 +37,10 @@ checks and one manual MDM/DDM review. All automated checks are read-only.
 | 2.6.5 | Ensure Gatekeeper Is Enabled | `spctl --status` | Does not assess all Gatekeeper policy, notarization, or managed-policy details. |
 | 2.11.1 | Ensure Screen Saver Inactivity Interval Is 15 Minutes Or Less | `defaults -currentHost read com.apple.screensaver idleTime` | Current-user preference; missing or unparseable value is MANUAL; zero (disabled) fails. |
 | 2.11.2 | Ensure Password Is Required Within 5 Seconds After Screen Saver or Display Off | `askForPassword` and `askForPasswordDelay` current-host preferences | Both must be readable; password required and delay 0–5 seconds.
+| 2.11.3 | Ensure a Custom Message for the Login Screen Is Enabled | `LoginwindowText` system preference | MANUAL: message must match the organization's approved legal/security text. |
+| 2.11.4 | Ensure Login Window Displays as Name and Password | `SHOWFULLNAME` system preference | Missing/unreadable preference is MANUAL. |
+| 2.11.5 | Ensure Show Password Hints Is Disabled | `RetriesUntilHint` system preference | Value must be zero; missing/unreadable value is MANUAL. |
+| 2.12.1 | Ensure Users' Accounts Do Not Have a Password Hint | `dscl . -list /Users hint` | Query failure is MANUAL; returned user hint attributes are FAIL. |
 
 The exact recommendation IDs and procedures are based on the current Tahoe
 v2.0.0 audit index and item pages:
@@ -46,7 +50,7 @@ https://www.tenable.com/audits/CIS_Apple_macOS_26_Tahoe_v2.0.0_L1
 
 The remaining Level 1 recommendations are not assessed. These include AirDrop,
 AirPlay Receiver, time synchronization, Remote Management,
-Time Machine encryption, audit configuration and retention, access control,
+Time Machine encryption, audit configuration and retention, other access-control recommendations,
 privacy, Apple Intelligence settings, and FileVault's additional
 "cannot be disabled" requirement.
 
