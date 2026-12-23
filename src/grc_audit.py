@@ -493,7 +493,7 @@ def windows_cis_benchmark_metadata():
         "build": build,
         "recommendations_assessed": 14,
         "recommendations_automated": 12,
-        "recommendations_manual": 9,
+        "recommendations_manual": 10,
         "assessment_scope": "Twelve automated account-policy recommendations and two manual account-policy recommendations are assessed; other Level 1 recommendations are not assessed.",
         "compliance_claim": False,
     }
@@ -783,12 +783,12 @@ def macos_cis_benchmark_metadata():
         "version": benchmark_version,
         "operating_system_version": product_version,
         "profile": "Level 1",
-        "recommendations_assessed": 36,
-        "recommendations_automated": 27,
+        "recommendations_assessed": 39,
+        "recommendations_automated": 29,
         "recommendations_manual": 2,
         "compliance_claim": False,
         "reference": "https://www.cisecurity.org/benchmark/apple_os",
-    }, "Thirty-six Level 1 recommendations are represented: twenty-seven automated and nine manual; remaining recommendations are not assessed."
+    }, "Thirty-nine Level 1 recommendations are represented: twenty-nine automated and ten manual; remaining recommendations are not assessed."
 
 
 def _macos_cis_level1_check(recommendation_id, title, func, evidence_source):
@@ -955,6 +955,32 @@ def macos_cis_internet_sharing_disabled():
     if "enabled=1" in normalized or "enabled=true" in normalized:
         return FAIL, "Internet Sharing NAT is enabled."
     return MANUAL, "Internet Sharing NAT output did not contain a recognizable Enabled value."
+
+
+def macos_cis_guest_account_disabled():
+    return macos_guest_account()
+
+
+def macos_cis_guest_smb_access_manual():
+    return MANUAL, (
+        "Verify that Guest User access to shared folders is disabled in Users & Groups. "
+        "This audit does not use a configuration-changing sysadminctl invocation to infer state."
+    )
+
+
+def macos_cis_automatic_login_disabled():
+    rc, out, err = run([
+        "/usr/bin/defaults", "read",
+        "/Library/Preferences/com.apple.loginwindow", "autoLoginUser"
+    ])
+    if rc == 0 and out.strip():
+        return FAIL, "An automatic-login user is configured."
+    missing_detail = (out + "\n" + err).lower()
+    if rc != 0 and "does not exist" in missing_detail:
+        return PASS, "No automatic-login user is configured."
+    if rc != 0 and "not found" in missing_detail:
+        return PASS, "No automatic-login user is configured."
+    return MANUAL, "Could not safely determine automatic-login state from the system login-window preference."
 
 
 def macos_cis_power_nap_disabled():
@@ -1456,6 +1482,24 @@ MACOS_CIS_LEVEL1_CHECKS = [
         "Ensure Power Nap Is Disabled for Intel Macs",
         macos_cis_power_nap_disabled,
         "sysctl machdep.cpu.brand_string plus pmset -g custom (powernap across profiles)",
+    ),
+    _macos_cis_level1_check(
+        "2.13.1",
+        "Ensure Guest Account Is Disabled",
+        macos_cis_guest_account_disabled,
+        "defaults read /Library/Preferences/com.apple.loginwindow GuestEnabled",
+    ),
+    _macos_cis_level1_check(
+        "2.13.2",
+        "Ensure Guest Access to Shared Folders Is Disabled",
+        macos_cis_guest_smb_access_manual,
+        "Manual review of Guest User shared-folder access setting",
+    ),
+    _macos_cis_level1_check(
+        "2.13.3",
+        "Ensure Automatic Login Is Disabled",
+        macos_cis_automatic_login_disabled,
+        "defaults read /Library/Preferences/com.apple.loginwindow autoLoginUser",
     ),
     _macos_cis_level1_check(
         "2.3.3.5",
