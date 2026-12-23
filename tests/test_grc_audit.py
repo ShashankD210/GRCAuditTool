@@ -139,5 +139,38 @@ class LinuxPatchStatusTests(unittest.TestCase):
         self.assertEqual(status, grc_audit.MANUAL)
 
 
+
+class ReportMappingTests(unittest.TestCase):
+    def test_html_report_displays_mapping_status_and_framework_references(self):
+        report = {
+            "hostname": "test-host",
+            "platform": "Linux",
+            "generated_utc": "2026-12-23T00:00:00+00:00",
+            "version": grc_audit.VERSION,
+            "score_percent": 100,
+            "assessment_coverage_percent": 100,
+            "status_counts": {"PASS": 1, "WARN": 0, "FAIL": 0, "INFO": 0, "MANUAL": 0},
+            "results": [{
+                "control_id": "NET-01",
+                "title": "Firewall",
+                "category": "Network",
+                "status": grc_audit.PASS,
+                "detail": "Active",
+                "mappings": grc_audit.CONTROL_MAPPINGS["NET-01"],
+            }],
+        }
+        rendered = grc_audit.render_html(report)
+        self.assertIn("Indicative framework crosswalk", rendered)
+        self.assertIn("conditional", rendered)
+        self.assertIn("4.4", rendered)
+        self.assertIn("PR.IR-01", rendered)
+
+    def test_loopback_diagnostic_has_no_direct_framework_mapping(self):
+        mapping = grc_audit.CONTROL_MAPPINGS["NET-02"]
+        self.assertEqual(mapping["cis_controls_v8_1"], [])
+        self.assertEqual(mapping["nist_csf_2_0"], [])
+        self.assertEqual(mapping["mapping_status"], "none")
+
+
 if __name__ == "__main__":
     unittest.main()
