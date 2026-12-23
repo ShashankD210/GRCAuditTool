@@ -418,12 +418,14 @@ def windows_cis_benchmark_metadata():
         build = int(data.get("build"))
     except (ValueError, TypeError, AttributeError):
         return MANUAL, None, "Windows edition/build inventory returned an unrecognized response."
-    if build < 22000 or "windows 11" not in product.lower():
+    # The registry ProductName can continue to say "Windows 10" after an in-place
+    # Windows 11 upgrade; the client build number is the reliable major-version gate.
+    if build < 22000 or "windows server" in product.lower() or not product.lower().startswith("windows "):
         return MANUAL, None, f"Detected {product or 'an unknown Windows product'} build {build}; Windows 11 benchmark is not applicable."
     enterprise_editions = {"Enterprise", "EnterpriseN", "EnterpriseS", "EnterpriseG"}
     standalone_editions = {
-        "Core", "CoreN", "Professional", "ProfessionalN",
-        "ProfessionalEducation", "ProfessionalWorkstation",
+        "Core", "CoreN", "CoreSingleLanguage", "CoreCountrySpecific",
+        "Professional", "ProfessionalN", "ProfessionalEducation", "ProfessionalWorkstation",
     }
     if edition in enterprise_editions:
         title = "CIS Microsoft Windows 11 Enterprise Benchmark"
@@ -440,6 +442,7 @@ def windows_cis_benchmark_metadata():
         "edition_id": edition,
         "product_name": product,
         "build": build,
+        "recommendations_assessed": 7,
         "assessment_scope": "Seven password-policy recommendations are evaluated; other Level 1 recommendations are not assessed.",
         "compliance_claim": False,
     }
