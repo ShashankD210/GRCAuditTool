@@ -104,7 +104,7 @@ def c_admin_privileges():
 
 
 def c_open_ports_localhost():
-    """Best-effort listening port enumeration without admin rights, using socket connect scan on common ports."""
+    """Probe common TCP ports on IPv4 loopback; this does not enumerate other interfaces or IPv6 listeners."""
     common_ports = [21, 22, 23, 25, 80, 135, 139, 443, 445, 3306, 3389, 5432, 5900]
     open_ports = []
     for port in common_ports:
@@ -118,7 +118,7 @@ def c_open_ports_localhost():
         finally:
             s.close()
     if not open_ports:
-        return PASS, "None of the commonly audited ports (21,22,23,25,80,135,139,443,445,3306,3389,5432,5900) are open on localhost."
+        return PASS, "No responses on common TCP ports at 127.0.0.1. This does not verify other interfaces or IPv6 listeners."
     risky = {23: "Telnet", 21: "FTP", 445: "SMB", 3389: "RDP", 5900: "VNC"}
     flagged = [f"{p} ({risky[p]})" for p in open_ports if p in risky]
     if flagged:
@@ -458,7 +458,7 @@ def build_results():
         Check("SYS-01", "System identification", "System Information", c_hostname_os),
         Check("SYS-02", "Architecture / runtime", "System Information", c_architecture),
         Check("SYS-03", "Audit run privilege level", "System Information", c_admin_privileges),
-        Check("NET-02", "Commonly audited ports reviewed", "Network Security", c_open_ports_localhost),
+        Check("NET-02", "Common TCP ports reachable on IPv4 loopback", "Network Security", c_open_ports_localhost),
     ]
 
     all_checks = common + checks
