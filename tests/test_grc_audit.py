@@ -664,7 +664,7 @@ class MacOSTahoeSharingServiceTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         for recommendation_id in ("2.3.3.2", "2.3.3.3", "2.3.3.6", "2.3.3.7", "2.3.3.10"):
             self.assertIn(recommendation_id, ids)
-        self.assertEqual(len(ids), 28)
+        self.assertEqual(len(ids), 39)
 
     def test_file_sharing_launchd_disabled_passes_enabled_fails_missing_manual(self):
         with patch.object(grc_audit, "run", return_value=(0, '"com.apple.smbd" => disabled', "")):
@@ -711,7 +711,7 @@ class MacOSTahoeScreenLockTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         self.assertIn("2.11.1", ids)
         self.assertIn("2.11.2", ids)
-        self.assertEqual(len(ids), 28)
+        self.assertEqual(len(ids), 39)
 
     def test_screen_saver_interval_threshold(self):
         with patch.object(grc_audit, "run", return_value=(0, "900", "")):
@@ -756,7 +756,7 @@ class MacOSTahoeLoginPolicyTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         for recommendation_id in ("2.11.3", "2.11.4", "2.11.5", "2.12.1"):
             self.assertIn(recommendation_id, ids)
-        self.assertEqual(len(ids), 28)
+        self.assertEqual(len(ids), 39)
 
     def test_login_banner_remains_manual_even_when_text_is_present(self):
         with patch.object(grc_audit, "run", return_value=(0, "Authorized use only.", "")):
@@ -793,7 +793,7 @@ class MacOSTahoeAirDropTimeAndFileVaultTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         for recommendation_id in ("2.3.1.1", "2.3.1.2", "2.3.2.1", "2.3.2.2", "2.6.6", "2.10.3"):
             self.assertIn(recommendation_id, ids)
-        self.assertEqual(len(ids), 28)
+        self.assertEqual(len(ids), 39)
 
     def test_airdrop_and_airplay_profile_flags_are_inverted_correctly(self):
         with patch.object(grc_audit, "_macos_preference_bool", return_value=(grc_audit.FAIL, "false")):
@@ -852,7 +852,7 @@ class MacOSTahoeManualRecommendationTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         for recommendation_id in ("2.3.3.5", "2.3.4.2", "2.6.8"):
             self.assertIn(recommendation_id, ids)
-        self.assertEqual(len(ids), 35)
+        self.assertEqual(len(ids), 39)
 
     def test_remote_management_time_machine_and_admin_preference_controls_remain_manual(self):
         self.assertEqual(grc_audit.macos_cis_remote_management_manual()[0], grc_audit.MANUAL)
@@ -866,7 +866,7 @@ class MacOSTahoeManualUiRecommendationTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         for recommendation_id in ("2.4.1", "2.7.1", "2.8.1", "2.9.1"):
             self.assertIn(recommendation_id, ids)
-        self.assertEqual(len(ids), 35)
+        self.assertEqual(len(ids), 39)
 
     def test_ui_and_privacy_recommendations_remain_manual(self):
         self.assertEqual(grc_audit.macos_cis_menu_bar_control_center_manual()[0], grc_audit.MANUAL)
