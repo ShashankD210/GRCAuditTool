@@ -198,6 +198,20 @@ class Windows11CISLevel1Tests(unittest.TestCase):
                 status, _ = grc_audit._windows_cis_numeric_policy_check(setting, "15 or more minutes", lambda value: value >= 15)
             self.assertEqual(status, grc_audit.FAIL)
 
+    def test_lockout_duration_must_not_be_less_than_reset_interval(self):
+        values = {"LockoutDuration": "15", "ResetLockoutCount": "30"}
+        with patch.object(grc_audit, "_windows_cis_account_policy_snapshot", return_value=(values, "")):
+            duration_status, duration_detail = grc_audit._windows_cis_numeric_policy_check(
+                "LockoutDuration", "15 or more minutes", lambda value: value >= 15
+            )
+            reset_status, reset_detail = grc_audit._windows_cis_numeric_policy_check(
+                "ResetLockoutCount", "15 or more minutes", lambda value: value >= 15
+            )
+        self.assertEqual(duration_status, grc_audit.FAIL)
+        self.assertEqual(reset_status, grc_audit.FAIL)
+        self.assertIn("less than reset interval", duration_detail)
+        self.assertIn("exceeds lockout duration", reset_detail)
+
     def test_administrator_lockout_recommendation_remains_manual(self):
         check = next(check for check in grc_audit.WINDOWS_CIS_LEVEL1_ACCOUNT_POLICY_CHECKS if check.control_id == "1.2.3")
         result = check.run()
