@@ -547,17 +547,26 @@ def render_html(report):
         for r in rows:
             color = STATUS_COLOR.get(r["status"], "#333")
             bg = STATUS_BG.get(r["status"], "#fff")
+            mapping = r.get("mappings", {})
+            cis_refs = mapping.get("cis_controls_v8_1", [])
+            cis_candidates = mapping.get("cis_controls_v8_1_candidates", [])
+            nist_refs = mapping.get("nist_csf_2_0", [])
+            cis_text = ", ".join(cis_refs) if cis_refs else ("conditional candidates: " + ", ".join(cis_candidates) if cis_candidates else "none assigned")
+            nist_text = ", ".join(nist_refs) if nist_refs else "none assigned"
+            mapping_status = mapping.get("mapping_status", "indicative")
+            mapping_detail = f"CIS Controls v8.1: {cis_text}; NIST CSF 2.0: {nist_text}. {mapping.get('rationale', '')}"
             trs += f"""
             <tr>
               <td class="mono">{html.escape(r['control_id'])}</td>
               <td>{html.escape(r['title'])}</td>
               <td><span class="badge" style="color:{color};background:{bg};border:1px solid {color}33;">{r['status']}</span></td>
               <td>{html.escape(r['detail'])}</td>
+              <td><span class="badge">{html.escape(mapping_status)}</span><br>{html.escape(mapping_detail)}</td>
             </tr>"""
         sections += f"""
         <h2>{html.escape(cat)}</h2>
         <table>
-          <thead><tr><th>Control</th><th>Check</th><th>Status</th><th>Detail</th></tr></thead>
+          <thead><tr><th>Control</th><th>Check</th><th>Status</th><th>Evidence detail</th><th>Indicative framework crosswalk</th></tr></thead>
           <tbody>{trs}</tbody>
         </table>"""
 
