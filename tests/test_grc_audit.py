@@ -534,7 +534,7 @@ class MacOSCISLevel1Tests(unittest.TestCase):
         self.assertEqual(metadata["version"], "2.0.0")
         self.assertEqual(metadata["profile"], "Level 1")
         self.assertFalse(metadata["compliance_claim"])
-        self.assertEqual(metadata["recommendations_assessed"], 5)
+        self.assertEqual(metadata["recommendations_assessed"], 11)
 
     def test_unsupported_macos_version_requires_manual_profile_selection(self):
         with patch.object(grc_audit, "run", return_value=(0, "13.6.4", "")):
@@ -550,10 +550,11 @@ class MacOSCISLevel1Tests(unittest.TestCase):
         self.assertIsNone(metadata)
         self.assertIn("Could not determine", detail)
 
-    def test_only_two_verified_recommendations_are_registered(self):
+    def test_all_eleven_recommendations_have_level1_metadata(self):
         self.assertEqual(
             [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS],
-            ["2.2.1", "2.6.5", "2.2.2", "2.3.3.1", "2.3.3.4"],
+            ["2.2.1", "2.6.5", "2.2.2", "2.3.3.1", "2.3.3.4",
+             "1.1", "1.2", "1.3", "1.4", "1.5", "1.6"],
         )
         for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS:
             self.assertEqual(check.benchmark["profile"], "Level 1")
@@ -575,9 +576,9 @@ class MacOSCISLevel1Tests(unittest.TestCase):
 
 
 class MacOSTahoeNetworkSharingTests(unittest.TestCase):
-    def test_recommendation_registry_contains_five_verified_ids(self):
+    def test_network_sharing_recommendations_remain_registered(self):
         self.assertEqual(
-            [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS],
+            [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS[:5]],
             ["2.2.1", "2.6.5", "2.2.2", "2.3.3.1", "2.3.3.4"],
         )
 
