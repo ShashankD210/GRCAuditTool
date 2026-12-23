@@ -493,7 +493,7 @@ def windows_cis_benchmark_metadata():
         "build": build,
         "recommendations_assessed": 14,
         "recommendations_automated": 12,
-        "recommendations_manual": 18,
+        "recommendations_manual": 24,
         "assessment_scope": "Twelve automated account-policy recommendations and two manual account-policy recommendations are assessed; other Level 1 recommendations are not assessed.",
         "compliance_claim": False,
     }
@@ -783,12 +783,12 @@ def macos_cis_benchmark_metadata():
         "version": benchmark_version,
         "operating_system_version": product_version,
         "profile": "Level 1",
-        "recommendations_assessed": 47,
+        "recommendations_assessed": 53,
         "recommendations_automated": 29,
         "recommendations_manual": 10,
         "compliance_claim": False,
         "reference": "https://www.cisecurity.org/benchmark/apple_os",
-    }, "Forty-seven Level 1 recommendations are represented: twenty-nine automated and eighteen manual; remaining recommendations are not assessed."
+    }, "Fifty-three Level 1 recommendations are represented: twenty-nine automated and twenty-four manual; remaining recommendations are not assessed."
 
 
 def _macos_cis_level1_check(recommendation_id, title, func, evidence_source):
@@ -1002,6 +1002,30 @@ def macos_cis_power_nap_disabled():
     if any(value != "0" for value in values):
         return FAIL, f"Power Nap is enabled for one or more power profiles (powernap={values})."
     return PASS, "Power Nap is disabled in all reported power profiles."
+
+
+def macos_cis_share_mac_analytics_manual():
+    return MANUAL, "Verify effective management of Share Mac Analytics is disabled in Privacy & Security and the com.apple.applicationaccess managed payload."
+
+
+def macos_cis_improve_siri_dictation_manual():
+    return MANUAL, "Verify Improve Siri & Dictation is disabled using the effective assistant and analytics settings; do not infer from unrelated Siri controls."
+
+
+def macos_cis_assistive_voice_analytics_manual():
+    return MANUAL, "Verify Improve Assistive Voice Features is disabled using the effective accessibility and analytics settings."
+
+
+def macos_cis_share_with_app_developers_manual():
+    return MANUAL, "Verify Share with App Developers is disabled and that the controlling analytics policy is effective."
+
+
+def macos_cis_share_icloud_analytics_manual():
+    return MANUAL, "Verify Share iCloud Analytics is disabled in the effective Apple account / managed privacy configuration."
+
+
+def macos_cis_limit_ad_tracking_manual():
+    return MANUAL, "Verify Limit Ad Tracking for every local user and confirm effective allowApplePersonalizedAdvertising policy; this audit does not yet enumerate all user profiles."
 
 
 def macos_cis_external_intelligence_extensions_manual():
@@ -1622,6 +1646,42 @@ MACOS_CIS_LEVEL1_CHECKS = [
         "Ensure Listen for Siri Is Disabled",
         macos_cis_siri_listening_disabled_manual,
         "Manual review of effective Siri listening / voice activation settings",
+    ),
+    _macos_cis_level1_check(
+        "2.6.3.1",
+        "Ensure Share Mac Analytics Is Disabled",
+        macos_cis_share_mac_analytics_manual,
+        "Manual review of effective Share Mac Analytics privacy and MDM settings",
+    ),
+    _macos_cis_level1_check(
+        "2.6.3.2",
+        "Ensure Improve Siri & Dictation Is Disabled",
+        macos_cis_improve_siri_dictation_manual,
+        "Manual review of effective Siri & Dictation analytics settings",
+    ),
+    _macos_cis_level1_check(
+        "2.6.3.3",
+        "Ensure Improve Assistive Voice Features Is Disabled",
+        macos_cis_assistive_voice_analytics_manual,
+        "Manual review of effective Assistive Voice analytics settings",
+    ),
+    _macos_cis_level1_check(
+        "2.6.3.4",
+        "Ensure Share with App Developers Is Disabled",
+        macos_cis_share_with_app_developers_manual,
+        "Manual review of effective Share with App Developers settings",
+    ),
+    _macos_cis_level1_check(
+        "2.6.3.5",
+        "Ensure Share iCloud Analytics Is Disabled",
+        macos_cis_share_icloud_analytics_manual,
+        "Manual review of effective iCloud analytics settings",
+    ),
+    _macos_cis_level1_check(
+        "2.6.4",
+        "Ensure Limit Ad Tracking Is Enabled",
+        macos_cis_limit_ad_tracking_manual,
+        "Manual per-user review of allowApplePersonalizedAdvertising",
     ),
 ]
 
