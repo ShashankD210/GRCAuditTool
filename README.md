@@ -87,6 +87,8 @@ The common-port check probes IPv4 loopback only; it is not a full listener inven
 Generated HTML/JSON reports can contain hostnames and system configuration details.
 Keep them out of public repositories and share them only with authorized recipients.
 
+See the [Release Readiness Checklist](docs/RELEASE-CHECKLIST.md) before creating a version tag.
+
 ## Tests and continuous integration
 
 Run the unit tests with:
