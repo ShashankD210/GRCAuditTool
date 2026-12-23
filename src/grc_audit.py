@@ -462,10 +462,14 @@ try {
     if ($null -eq $line) { return $null }
     return (($line -split '=', 2)[1]).Trim()
   }
-  $relax = 0
+  $relax = $null
   try {
-    $value = (Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\SAM' -Name RelaxMinimumPasswordLengthLimits -ErrorAction Stop).RelaxMinimumPasswordLengthLimits
-    if ($null -ne $value) { $relax = [int]$value }
+    $sam = Get-Item -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\SAM' -ErrorAction Stop
+    if ($sam.GetValueNames() -contains 'RelaxMinimumPasswordLengthLimits') {
+      $relax = [int]$sam.GetValue('RelaxMinimumPasswordLengthLimits')
+    } else {
+      $relax = 0
+    }
   } catch [System.Management.Automation.ItemNotFoundException] { $relax = 0 }
     catch { $relax = $null }
   [pscustomobject]@{
@@ -688,7 +692,8 @@ def build_results():
     score = round(100 * passed / len(scored)) if scored else None
     status_counts = {status: sum(1 for r in results if r["status"] == status)
                      for status in (PASS, WARN, FAIL, INFO, MANUAL)}
-    coverage = round(100 * len(scored) / len(results)) if results else 0
+    non_benchmark_results = [r for r in results if not r.get("benchmark")]
+    coverage = round(100 * len(scored) / len(non_benchmark_results)) if non_benchmark_results else 0
 
     return {
         "tool": "GRC Audit Tool (Open Source)",
