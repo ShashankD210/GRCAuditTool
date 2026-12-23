@@ -975,9 +975,10 @@ def macos_cis_automatic_login_disabled():
     ])
     if rc == 0 and out.strip():
         return FAIL, "An automatic-login user is configured."
-    if rc != 0 and "does not exist" in err.lower():
+    missing_detail = (out + "\n" + err).lower()
+    if rc != 0 and "does not exist" in missing_detail:
         return PASS, "No automatic-login user is configured."
-    if rc != 0 and "not found" in err.lower():
+    if rc != 0 and "not found" in missing_detail:
         return PASS, "No automatic-login user is configured."
     return MANUAL, "Could not safely determine automatic-login state from the system login-window preference."
 
