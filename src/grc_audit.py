@@ -764,18 +764,16 @@ def macos_cis_benchmark_metadata():
         return MANUAL, None, "Could not determine the macOS product version with sw_vers."
     product_version = out.strip()
     major = product_version.split(".", 1)[0]
-    benchmarks = {
-        "27": ("Apple macOS 27 Golden Gate", "1.0.0"),
-        "26": ("Apple macOS 26 Tahoe", "2.0.0"),
-        "15": ("Apple macOS 15.0 Sequoia", "3.0.0"),
-        "14": ("Apple macOS 14.0 Sonoma", "4.0.0"),
-    }
-    selected = benchmarks.get(major)
-    if selected is None:
+    # The first implementation is deliberately pinned to the current,
+    # independently verified Tahoe audit profile. Other releases remain MANUAL
+    # until their recommendation procedures are separately reviewed.
+    if major != "26":
         return MANUAL, None, (
-            f"Detected macOS {product_version}; no explicitly mapped CIS benchmark "
-            "version is configured. Select and verify the benchmark manually."
+            f"Detected macOS {product_version}; this implementation currently "
+            "supports only CIS Apple macOS 26 Tahoe Benchmark v2.0.0 Level 1. "
+            "Select and verify the matching benchmark manually."
         )
+    selected = ("Apple macOS 26 Tahoe", "2.0.0")
     benchmark_name, benchmark_version = selected
     return PASS, {
         "assessment": "partial",
