@@ -40,7 +40,7 @@ python3 src/grc_audit.py
 
 Platform-specific executables are built by GitHub Actions. For permanent downloads,
 use the **Releases** page and select the asset matching your operating system.
-Release assets are produced when a version tag (for example, `v1.1.1`) is pushed. The macOS release asset is a Developer ID-signed and notarized ZIP; the release workflow deliberately fails if signing/notarization credentials are not configured.
+Release assets are produced when a version tag (for example, `v1.1.1`) is pushed. The macOS release asset is a Developer ID-signed and notarized ZIP; the release workflow deliberately fails if signing/notarization credentials are not configured. Releases include a `SHA256SUMS` manifest, and each built executable is smoke-tested before publication.
 
 The earlier `GRCAuditTool` release entry currently has no binary assets; use a future versioned release with verified assets rather than that legacy entry.
 
