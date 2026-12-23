@@ -445,10 +445,10 @@ def windows_cis_benchmark_metadata():
         "edition_id": edition,
         "product_name": product,
         "build": build,
-        "recommendations_assessed": 11,
-        "recommendations_automated": 10,
-        "recommendations_manual": 1,
-        "assessment_scope": "Ten automated account-policy recommendations and one manual account-lockout recommendation are assessed; other Level 1 recommendations are not assessed.",
+        "recommendations_assessed": 14,
+        "recommendations_automated": 12,
+        "recommendations_manual": 2,
+        "assessment_scope": "Twelve automated account-policy recommendations and two manual account-policy recommendations are assessed; other Level 1 recommendations are not assessed.",
         "compliance_claim": False,
     }
     return PASS, metadata, f"Selected {title} v{version}, Level 1, for edition {edition} (build {build})."
@@ -491,6 +491,7 @@ try {
     LockoutDuration = Read-PolicyValue 'LockoutDuration'
     LockoutBadCount = Read-PolicyValue 'LockoutBadCount'
     ResetLockoutCount = Read-PolicyValue 'ResetLockoutCount'
+    LimitBlankPasswordUse = Read-PolicyValue 'LimitBlankPasswordUse'
   } | ConvertTo-Json -Compress
 } finally {
   Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
@@ -577,6 +578,33 @@ WINDOWS_CIS_LEVEL1_ACCOUNT_POLICY_CHECKS = [
         },
     ),
     _windows_cis_benchmark_check("1.2.4", "Reset account lockout counter after 15 or more minutes", "ResetLockoutCount", "15 or more minutes", lambda value: value >= 15),
+    Check(
+        "2.3.1.1",
+        "Accounts: Guest account status is disabled",
+        "CIS Windows 11 Benchmark — Level 1",
+        windows_guest_account,
+        benchmark={
+            "authority": "CIS",
+            "benchmark_family": "Microsoft Windows 11",
+            "profile": "Level 1",
+            "recommendation_id": "2.3.1.1",
+            "evidence_source": "net user Guest",
+        },
+    ),
+    _windows_cis_benchmark_check("2.3.1.2", "Limit local account use of blank passwords to console logon only is enabled", "LimitBlankPasswordUse", "Enabled (1)", lambda value: value == 1),
+    Check(
+        "2.3.1.3",
+        "Accounts: Rename administrator account is configured",
+        "CIS Windows 11 Benchmark — Level 1",
+        lambda: (MANUAL, "Manual verification required: confirm the built-in Administrator account rename policy is configured in the applicable local or domain security policy."),
+        benchmark={
+            "authority": "CIS",
+            "benchmark_family": "Microsoft Windows 11",
+            "profile": "Level 1",
+            "recommendation_id": "2.3.1.3",
+            "evidence_source": "Manual review of local/domain security policy",
+        },
+    ),
 ]
 
 
