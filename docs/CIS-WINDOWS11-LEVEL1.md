@@ -25,7 +25,7 @@ This release adds automated evidence checks for the seven Level 1 password-polic
 | 1.1.6 | Relax minimum password length limits enabled | SAM policy registry value |
 | 1.1.7 | Reversible password encryption disabled | Effective local security policy export |
 
-The checks use a read-only `secedit /export` operation and a registry read. They do not apply, remediate, or change security policy. The exported temporary file is deleted after parsing. Some policy values may be governed by domain Group Policy or MDM; the effective local export is evidence of the locally effective policy at audit time, but centrally managed policy provenance is not established.
+The checks use a read-only `secedit /export` operation and a registry read. CI also runs a live Windows-host smoke test of the export/parser on a Windows runner. They do not apply, remediate, or change security policy. The exported temporary file is deleted after parsing. Some policy values may be governed by domain Group Policy or MDM; the effective local export is evidence of the locally effective policy at audit time, but centrally managed policy provenance is not established.
 
 ## Status semantics
 
