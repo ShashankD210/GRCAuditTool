@@ -83,6 +83,14 @@ class Windows11CISLevel1Tests(unittest.TestCase):
         self.assertIsNone(metadata)
         self.assertIn("not mapped", detail)
 
+    def test_windows_11_upgrade_with_legacy_product_name_uses_build_number(self):
+        with patch.object(grc_audit, "_powershell", return_value=(
+            0, '{"edition_id":"Professional","product_name":"Windows 10 Pro","build":26100}', ""
+        )):
+            status, metadata, _ = grc_audit.windows_cis_benchmark_metadata()
+        self.assertEqual(status, grc_audit.PASS)
+        self.assertEqual(metadata["version"], "5.0.1")
+
     def test_windows_10_is_not_assessed_as_windows_11(self):
         with patch.object(grc_audit, "_powershell", return_value=(
             0, '{"edition_id":"Professional","product_name":"Windows 10 Pro","build":19045}', ""
