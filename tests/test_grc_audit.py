@@ -22,7 +22,7 @@ class LinuxFirewallTests(unittest.TestCase):
         self.assertEqual(status, grc_audit.PASS)
 
     @patch.object(grc_audit, "which", side_effect=lambda name: name == "firewall-cmd")
-    @patch.object(grc_audit, "run", return_value=(0, "not running", ""))
+    @patch.object(grc_audit, "run", return_value=(252, "not running", ""))
     def test_firewalld_not_running_is_failure(self, _run, _which):
         status, detail = grc_audit.linux_firewall()
         self.assertEqual(status, grc_audit.FAIL)
