@@ -629,7 +629,7 @@ class MacOSTahoeSoftwareUpdateTests(unittest.TestCase):
             self.assertEqual(grc_audit.macos_cis_software_updates_installed()[0], grc_audit.PASS)
 
     def test_softwareupdate_pending_updates_fail(self):
-        output = "Software Update found the following new or updated software:\\n* Label: macOS Tahoe Update"
+        output = "Software Update found the following new or updated software:\n* Label: macOS Tahoe Update"
         with patch.object(grc_audit, "run", return_value=(0, output, "")):
             self.assertEqual(grc_audit.macos_cis_software_updates_installed()[0], grc_audit.FAIL)
 
@@ -664,7 +664,7 @@ class MacOSTahoeSharingServiceTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         for recommendation_id in ("2.3.3.2", "2.3.3.3", "2.3.3.6", "2.3.3.7", "2.3.3.10"):
             self.assertIn(recommendation_id, ids)
-        self.assertEqual(len(ids), 22)
+        self.assertEqual(len(ids), 28)
 
     def test_file_sharing_launchd_disabled_passes_enabled_fails_missing_manual(self):
         with patch.object(grc_audit, "run", return_value=(0, '"com.apple.smbd" => disabled', "")):
@@ -711,7 +711,7 @@ class MacOSTahoeScreenLockTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         self.assertIn("2.11.1", ids)
         self.assertIn("2.11.2", ids)
-        self.assertEqual(len(ids), 22)
+        self.assertEqual(len(ids), 28)
 
     def test_screen_saver_interval_threshold(self):
         with patch.object(grc_audit, "run", return_value=(0, "900", "")):
@@ -756,7 +756,7 @@ class MacOSTahoeLoginPolicyTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         for recommendation_id in ("2.11.3", "2.11.4", "2.11.5", "2.12.1"):
             self.assertIn(recommendation_id, ids)
-        self.assertEqual(len(ids), 22)
+        self.assertEqual(len(ids), 28)
 
     def test_login_banner_remains_manual_even_when_text_is_present(self):
         with patch.object(grc_audit, "run", return_value=(0, "Authorized use only.", "")):
@@ -826,9 +826,9 @@ class MacOSTahoeAirDropTimeAndFileVaultTests(unittest.TestCase):
             self.assertEqual(grc_audit.macos_cis_timed_service_enabled()[0], grc_audit.FAIL)
 
     def test_wake_for_network_access_requires_all_profiles_disabled(self):
-        with patch.object(grc_audit, "run", return_value=(0, "Battery Power:\\nwomp 0\\nAC Power:\\nwomp 0", "")):
+        with patch.object(grc_audit, "run", return_value=(0, "Battery Power:\nwomp 0\nAC Power:\nwomp 0", "")):
             self.assertEqual(grc_audit.macos_cis_wake_for_network_disabled()[0], grc_audit.PASS)
-        with patch.object(grc_audit, "run", return_value=(0, "Battery Power:\\nwomp 0\\nAC Power:\\nwomp 1", "")):
+        with patch.object(grc_audit, "run", return_value=(0, "Battery Power:\nwomp 0\nAC Power:\nwomp 1", "")):
             self.assertEqual(grc_audit.macos_cis_wake_for_network_disabled()[0], grc_audit.FAIL)
         with patch.object(grc_audit, "run", return_value=(0, "No womp data", "")):
             self.assertEqual(grc_audit.macos_cis_wake_for_network_disabled()[0], grc_audit.MANUAL)
