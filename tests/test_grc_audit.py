@@ -534,7 +534,7 @@ class MacOSCISLevel1Tests(unittest.TestCase):
         self.assertEqual(metadata["version"], "2.0.0")
         self.assertEqual(metadata["profile"], "Level 1")
         self.assertFalse(metadata["compliance_claim"])
-        self.assertEqual(metadata["recommendations_assessed"], 35)
+        self.assertEqual(metadata["recommendations_assessed"], 36)
 
     def test_unsupported_macos_version_requires_manual_profile_selection(self):
         with patch.object(grc_audit, "run", return_value=(0, "13.6.4", "")):
@@ -550,11 +550,11 @@ class MacOSCISLevel1Tests(unittest.TestCase):
         self.assertIsNone(metadata)
         self.assertIn("Could not determine", detail)
 
-    def test_all_thirty_five_recommendations_have_level1_metadata(self):
+    def test_all_thirty_six_recommendations_have_level1_metadata(self):
         self.assertEqual(
             [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS],
             ["2.2.1", "2.6.5", "2.2.2", "2.3.3.1", "2.3.3.4",
-             "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "2.3.3.2", "2.3.3.3", "2.3.3.6", "2.3.3.7", "2.3.3.10", "2.11.1", "2.11.2", "2.11.3", "2.11.4", "2.11.5", "2.12.1", "2.3.1.1", "2.3.1.2", "2.3.2.1", "2.3.2.2", "2.6.6", "2.10.3", "2.3.3.5", "2.3.4.2", "2.6.8", "2.4.1", "2.7.1", "2.8.1", "2.9.1"],
+             "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "2.3.3.2", "2.3.3.3", "2.3.3.6", "2.3.3.7", "2.3.3.10", "2.11.1", "2.11.2", "2.11.3", "2.11.4", "2.11.5", "2.12.1", "2.3.1.1", "2.3.1.2", "2.3.2.1", "2.3.2.2", "2.6.6", "2.10.3", "2.3.3.5", "2.3.4.2", "2.6.8", "2.4.1", "2.7.1", "2.8.1", "2.9.1", "2.10.2"],
         )
         for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS:
             self.assertEqual(check.benchmark["profile"], "Level 1")
@@ -622,7 +622,7 @@ class MacOSTahoeSoftwareUpdateTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         for recommendation_id in ("1.1", "1.2", "1.3", "1.4", "1.5", "1.6"):
             self.assertIn(recommendation_id, ids)
-        self.assertEqual(len(ids), 35)
+        self.assertEqual(len(ids), 36)
 
     def test_softwareupdate_no_pending_updates_passes(self):
         with patch.object(grc_audit, "run", return_value=(0, "No new software available.", "")):
@@ -873,6 +873,32 @@ class MacOSTahoeManualUiRecommendationTests(unittest.TestCase):
         self.assertEqual(grc_audit.macos_cis_hot_corners_manual()[0], grc_audit.MANUAL)
         self.assertEqual(grc_audit.macos_cis_universal_control_manual()[0], grc_audit.MANUAL)
         self.assertEqual(grc_audit.macos_cis_help_apple_search_manual()[0], grc_audit.MANUAL)
+
+
+
+class MacOSTahoePowerNapTests(unittest.TestCase):
+    def test_power_nap_recommendation_is_registered(self):
+        ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
+        self.assertIn("2.10.2", ids)
+        self.assertEqual(len(ids), 36)
+
+    def test_power_nap_checks_intel_hardware_and_all_power_profiles(self):
+        with patch.object(grc_audit, "run", side_effect=[
+            (0, "Intel(R) Core(TM) i7", ""),
+            (0, "Battery Power:\npowernap 0\nAC Power:\npowernap 0", ""),
+        ]):
+            self.assertEqual(grc_audit.macos_cis_power_nap_disabled()[0], grc_audit.PASS)
+        with patch.object(grc_audit, "run", side_effect=[
+            (0, "Intel(R) Core(TM) i7", ""),
+            (0, "Battery Power:\npowernap 0\nAC Power:\npowernap 1", ""),
+        ]):
+            self.assertEqual(grc_audit.macos_cis_power_nap_disabled()[0], grc_audit.FAIL)
+
+    def test_power_nap_non_intel_and_missing_data_are_manual(self):
+        with patch.object(grc_audit, "run", return_value=(0, "Apple M4", "")):
+            self.assertEqual(grc_audit.macos_cis_power_nap_disabled()[0], grc_audit.MANUAL)
+        with patch.object(grc_audit, "run", return_value=(1, "", "sysctl failed")):
+            self.assertEqual(grc_audit.macos_cis_power_nap_disabled()[0], grc_audit.MANUAL)
 
 if __name__ == "__main__":
     unittest.main()
