@@ -48,6 +48,10 @@ For a development build, open the latest successful
 [CI workflow run](https://github.com/ShashankD210/GRCAuditTool/actions/workflows/ci.yml)
 and download the platform-specific artifact. CI artifacts are retained for 14 days.
 
+## CIS Benchmark assessment scope
+
+Windows 11 and Windows Server 2022 have separate benchmark mappings. The Windows Server 2022 assessment selects the Level 1 Member Server or Domain Controller profile based on the detected domain role; standalone servers are not assessed against the domain-joined benchmark. Current implemented coverage and limitations are documented in [CIS Windows Server 2022 Level 1](docs/CIS-WINDOWS-SERVER-2022-LEVEL1.md). This is partial recommendation coverage, not a CIS compliance claim.
+
 ## Building the executable yourself
 
 PyInstaller cannot cross-compile — **you must build on the target OS**. Three
