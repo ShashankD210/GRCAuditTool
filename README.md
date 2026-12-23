@@ -15,7 +15,7 @@ produces a self-contained **HTML report** and a machine-readable **JSON report**
 
 | Category | Linux | Windows | macOS |
 |---|---|---|---|
-| Network Security | Firewall (ufw/firewalld), open ports | Windows Firewall, open ports | Application Firewall, open ports |
+| Network Security | Firewall (ufw/firewalld), common TCP ports on IPv4 loopback | Windows Firewall, common TCP ports on IPv4 loopback | Application Firewall, common TCP ports on IPv4 loopback |
 | Encryption | LUKS disk encryption | BitLocker | FileVault |
 | Endpoint Protection | — | Windows Defender | Gatekeeper, SIP |
 | Logging & Auditing | auditd | — | — |
@@ -81,6 +81,8 @@ The compliance percentage is a lightweight indicator, not a certification. INFO 
 MANUAL results are excluded from the score; WARN and FAIL results are included.
 Some platform checks are best-effort and must be validated against your actual policy
 and benchmark version.
+
+The common-port check probes IPv4 loopback only; it is not a full listener inventory or network scan and does not verify services bound only to other interfaces or IPv6.
 
 Generated HTML/JSON reports can contain hostnames and system configuration details.
 Keep them out of public repositories and share them only with authorized recipients.
