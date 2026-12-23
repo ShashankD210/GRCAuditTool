@@ -190,11 +190,13 @@ class Windows11CISLevel1Tests(unittest.TestCase):
             self.assertEqual(status, grc_audit.FAIL)
 
     def test_lockout_duration_and_reset_counter_require_at_least_fifteen_minutes(self):
+        valid_values = {"LockoutDuration": "30", "ResetLockoutCount": "30"}
+        invalid_values = {"LockoutDuration": "0", "ResetLockoutCount": "0"}
         for setting in ("LockoutDuration", "ResetLockoutCount"):
-            with patch.object(grc_audit, "_windows_cis_account_policy_snapshot", return_value=({setting: "15"}, "")):
+            with patch.object(grc_audit, "_windows_cis_account_policy_snapshot", return_value=(valid_values, "")):
                 status, _ = grc_audit._windows_cis_numeric_policy_check(setting, "15 or more minutes", lambda value: value >= 15)
             self.assertEqual(status, grc_audit.PASS)
-            with patch.object(grc_audit, "_windows_cis_account_policy_snapshot", return_value=({setting: "0"}, "")):
+            with patch.object(grc_audit, "_windows_cis_account_policy_snapshot", return_value=(invalid_values, "")):
                 status, _ = grc_audit._windows_cis_numeric_policy_check(setting, "15 or more minutes", lambda value: value >= 15)
             self.assertEqual(status, grc_audit.FAIL)
 
