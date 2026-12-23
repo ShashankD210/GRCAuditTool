@@ -36,7 +36,7 @@ checks and twenty-four manual reviews. All automated checks are read-only.
 | 2.3.3.10 | Ensure Bluetooth Sharing Is Disabled | `defaults -currentHost read com.apple.Bluetooth PrefKeyServicesEnabled` | Current-user preference only; missing/unreadable value is MANUAL. |
 | 2.6.5 | Ensure Gatekeeper Is Enabled | `spctl --status` | Does not assess all Gatekeeper policy, notarization, or managed-policy details. |
 | 2.11.1 | Ensure Screen Saver Inactivity Interval Is 15 Minutes Or Less | `defaults -currentHost read com.apple.screensaver idleTime` | Current-user preference; missing or unparseable value is MANUAL; zero (disabled) fails. |
-| 2.11.2 | Ensure Password Is Required Within 5 Seconds After Screen Saver or Display Off | `askForPassword` and `askForPasswordDelay` current-host preferences | Both must be readable; password required and delay 0–5 seconds.
+| 2.11.2 | Ensure Password Is Required Within 5 Seconds After Screen Saver or Display Off | `askForPassword` and `askForPasswordDelay` current-host preferences | Both must be readable; password required and delay 0–5 seconds. |
 | 2.11.3 | Ensure a Custom Message for the Login Screen Is Enabled | `LoginwindowText` system preference | MANUAL: message must match the organization's approved legal/security text. |
 | 2.11.4 | Ensure Login Window Displays as Name and Password | `SHOWFULLNAME` system preference | Missing/unreadable preference is MANUAL. |
 | 2.11.5 | Ensure Show Password Hints Is Disabled | `RetriesUntilHint` system preference | Value must be zero; missing/unreadable value is MANUAL. |
@@ -50,7 +50,8 @@ checks and twenty-four manual reviews. All automated checks are read-only.
 | 2.10.2 | Ensure Power Nap Is Disabled for Intel Macs | Intel CPU identification plus `pmset -g custom` (`powernap` across profiles) | MANUAL on non-Intel hardware or missing power-profile evidence; any enabled Intel profile is FAIL. |
 | 2.13.1 | Ensure Guest Account Is Disabled | `defaults read /Library/Preferences/com.apple.loginwindow GuestEnabled` | Uses the existing native GuestEnabled evidence check. |
 | 2.13.2 | Ensure Guest Access to Shared Folders Is Disabled | Guest User shared-folder access setting | MANUAL: verify in Users & Groups; no configuration-changing command is used. |
-| 2.13.3 | Ensure Automatic Login Is Disabled | `defaults read /Library/Preferences/com.apple.loginwindow autoLoginUser` | Configured user is FAIL; missing key is PASS; other query failures are MANUAL. || 2.10.3 | Ensure Wake for Network Access Is Disabled | `pmset -g custom` (`womp` across reported power profiles) | Missing power-profile data is MANUAL; any enabled profile is FAIL. |
+| 2.13.3 | Ensure Automatic Login Is Disabled | `defaults read /Library/Preferences/com.apple.loginwindow autoLoginUser` | Configured user is FAIL; missing key is PASS; other query failures are MANUAL. |
+| 2.10.3 | Ensure Wake for Network Access Is Disabled | `pmset -g custom` (`womp` across reported power profiles) | Missing power-profile data is MANUAL; any enabled profile is FAIL. |
 | 2.3.3.5 | Ensure Remote Management Is Disabled | Apple Remote Desktop / Remote Management Sharing state | MANUAL: verify in System Settings; do not infer from Screen Sharing. |
 | 2.3.4.2 | Ensure Time Machine Backup Volumes Are Encrypted When Enabled | Configured Time Machine destinations and each destination volume | MANUAL: inventory destinations; if Time Machine is disabled, record applicability evidence. |
 | 2.6.8 | Ensure Administrator Password Is Required for System-Wide Preferences | Authorization database rights for `system.preferences` | MANUAL: review effective authorization database; admin-group membership alone is insufficient. |
@@ -79,7 +80,7 @@ https://www.tenable.com/audits/CIS_Apple_macOS_26_Tahoe_v2.0.0_L1
 
 ## Explicitly not assessed
 
-The remaining Level 1 recommendations are not assessed. These include AirDrop/additional analytics privacy controls, Power Nap, and additional account/system integrity controls.
+The implementation represents 53 recommendations (29 automated and 24 manual) out of the benchmark index's estimated 93 Level 1 items. The other 40 items are not represented in the assessment registry and must not be inferred as compliant. Their exact IDs and procedures should be taken from the current benchmark source before implementation.
 
 Recommendation 2.6.6 now combines the FileVault encryption status with the
 effective `dontAllowFDEDisable` policy. It returns PASS only when both are
