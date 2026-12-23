@@ -40,7 +40,7 @@ jobs:
             output: dist/linux/grc-audit-linux
           - os: windows-latest
             artifact: grc-audit-windows
-            output: dist\\windows\\grc-audit-windows.exe
+            output: dist/windows/grc-audit-windows.exe
           - os: macos-latest
             artifact: grc-audit-macos
             output: dist/macos/grc-audit-macos
