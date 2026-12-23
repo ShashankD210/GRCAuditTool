@@ -23,6 +23,8 @@ class SecurityConfigurationRegressionTests(unittest.TestCase):
         report = {
             'hostname': 'host<script>alert(1)</script>',
             'platform': 'macOS',
+            'generated_utc': '2026-12-23T12:00:00+00:00',
+            'version': grc_audit.VERSION,
             'score_percent': None,
             'assessment_coverage_percent': 0,
             'status_counts': {'PASS': 0, 'WARN': 0, 'FAIL': 0, 'INFO': 0, 'MANUAL': 1},
