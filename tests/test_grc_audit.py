@@ -534,7 +534,7 @@ class MacOSCISLevel1Tests(unittest.TestCase):
         self.assertEqual(metadata["version"], "2.0.0")
         self.assertEqual(metadata["profile"], "Level 1")
         self.assertFalse(metadata["compliance_claim"])
-        self.assertEqual(metadata["recommendations_assessed"], 11)
+        self.assertEqual(metadata["recommendations_assessed"], 16)
 
     def test_unsupported_macos_version_requires_manual_profile_selection(self):
         with patch.object(grc_audit, "run", return_value=(0, "13.6.4", "")):
@@ -554,7 +554,7 @@ class MacOSCISLevel1Tests(unittest.TestCase):
         self.assertEqual(
             [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS],
             ["2.2.1", "2.6.5", "2.2.2", "2.3.3.1", "2.3.3.4",
-             "1.1", "1.2", "1.3", "1.4", "1.5", "1.6"],
+             "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "2.3.3.2", "2.3.3.3", "2.3.3.6", "2.3.3.7", "2.3.3.10"],
         )
         for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS:
             self.assertEqual(check.benchmark["profile"], "Level 1")
@@ -622,7 +622,7 @@ class MacOSTahoeSoftwareUpdateTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         for recommendation_id in ("1.1", "1.2", "1.3", "1.4", "1.5", "1.6"):
             self.assertIn(recommendation_id, ids)
-        self.assertEqual(len(ids), 11)
+        self.assertEqual(len(ids), 16)
 
     def test_softwareupdate_no_pending_updates_passes(self):
         with patch.object(grc_audit, "run", return_value=(0, "No new software available.", "")):
@@ -656,6 +656,53 @@ class MacOSTahoeSoftwareUpdateTests(unittest.TestCase):
 
     def test_deferment_remains_manual_without_effective_mdm_evidence(self):
         self.assertEqual(grc_audit.macos_cis_update_deferment_manual()[0], grc_audit.MANUAL)
+
+
+
+class MacOSTahoeSharingServiceTests(unittest.TestCase):
+    def test_additional_sharing_recommendations_are_registered(self):
+        ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
+        for recommendation_id in ("2.3.3.2", "2.3.3.3", "2.3.3.6", "2.3.3.7", "2.3.3.10"):
+            self.assertIn(recommendation_id, ids)
+        self.assertEqual(len(ids), 16)
+
+    def test_file_sharing_launchd_disabled_passes_enabled_fails_missing_manual(self):
+        with patch.object(grc_audit, "run", return_value=(0, '"com.apple.smbd" => disabled', "")):
+            self.assertEqual(grc_audit.macos_cis_file_sharing_disabled()[0], grc_audit.PASS)
+        with patch.object(grc_audit, "run", return_value=(0, '"com.apple.smbd" => enabled', "")):
+            self.assertEqual(grc_audit.macos_cis_file_sharing_disabled()[0], grc_audit.FAIL)
+        with patch.object(grc_audit, "run", return_value=(0, "disabled services = { }", "")):
+            self.assertEqual(grc_audit.macos_cis_file_sharing_disabled()[0], grc_audit.MANUAL)
+
+    def test_printer_sharing_cupsctl_pass_fail_and_unknown(self):
+        with patch.object(grc_audit, "run", return_value=(0, "share_printers=0", "")):
+            self.assertEqual(grc_audit.macos_cis_printer_sharing_disabled()[0], grc_audit.PASS)
+        with patch.object(grc_audit, "run", return_value=(0, "share_printers=1", "")):
+            self.assertEqual(grc_audit.macos_cis_printer_sharing_disabled()[0], grc_audit.FAIL)
+        with patch.object(grc_audit, "run", return_value=(0, "BrowseLocalProtocols=dnssd", "")):
+            self.assertEqual(grc_audit.macos_cis_printer_sharing_disabled()[0], grc_audit.MANUAL)
+
+    def test_remote_apple_events_off_and_on(self):
+        with patch.object(grc_audit, "run", return_value=(0, "Remote Apple Events: Off", "")):
+            self.assertEqual(grc_audit.macos_cis_remote_apple_events_disabled()[0], grc_audit.PASS)
+        with patch.object(grc_audit, "run", return_value=(0, "Remote Apple Events: On", "")):
+            self.assertEqual(grc_audit.macos_cis_remote_apple_events_disabled()[0], grc_audit.FAIL)
+
+    def test_internet_sharing_nat_enabled_flag(self):
+        with patch.object(grc_audit, "run", return_value=(0, '{ Enabled = 0; }', "")):
+            self.assertEqual(grc_audit.macos_cis_internet_sharing_disabled()[0], grc_audit.PASS)
+        with patch.object(grc_audit, "run", return_value=(0, '{ Enabled = 1; }', "")):
+            self.assertEqual(grc_audit.macos_cis_internet_sharing_disabled()[0], grc_audit.FAIL)
+        with patch.object(grc_audit, "run", return_value=(1, "", "not found")):
+            self.assertEqual(grc_audit.macos_cis_internet_sharing_disabled()[0], grc_audit.MANUAL)
+
+    def test_bluetooth_sharing_current_user_preference(self):
+        with patch.object(grc_audit, "run", return_value=(0, "0", "")):
+            self.assertEqual(grc_audit.macos_cis_bluetooth_sharing_disabled()[0], grc_audit.PASS)
+        with patch.object(grc_audit, "run", return_value=(0, "1", "")):
+            self.assertEqual(grc_audit.macos_cis_bluetooth_sharing_disabled()[0], grc_audit.FAIL)
+        with patch.object(grc_audit, "run", return_value=(1, "", "not found")):
+            self.assertEqual(grc_audit.macos_cis_bluetooth_sharing_disabled()[0], grc_audit.MANUAL)
 
 if __name__ == "__main__":
     unittest.main()

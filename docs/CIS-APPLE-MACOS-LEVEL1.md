@@ -14,7 +14,7 @@ https://www.tenable.com/audits/CIS_Apple_macOS_26_Tahoe_v2.0.0_L1
 
 ## Implemented recommendations
 
-The current implementation represents eleven recommendations: ten automated
+The current implementation represents sixteen recommendations: fifteen automated
 checks and one manual MDM/DDM review. All automated checks are read-only.
 
 | ID | Requirement | Evidence | Limitation |
@@ -29,6 +29,11 @@ checks and one manual MDM/DDM review. All automated checks are read-only.
 | 2.2.2 | Ensure Firewall Stealth Mode Is Enabled | `socketfilterfw --getstealthmode` | Does not inspect MDM policy provenance. |
 | 2.3.3.1 | Ensure Screen Sharing Is Disabled | `launchctl print-disabled system` | Missing/unrecognized policy is MANUAL; absent service is not inferred as disabled. |
 | 2.3.3.4 | Ensure Remote Login Is Disabled | `systemsetup -getremotelogin` | Query failures (including permission restrictions) are MANUAL; endpoint-client recommendation. |
+| 2.3.3.2 | Ensure File Sharing Is Disabled | `launchctl print-disabled system` (`com.apple.smbd`) | Missing launchd policy is MANUAL. |
+| 2.3.3.3 | Ensure Printer Sharing Is Disabled | `cupsctl` read-only configuration output | Missing/unrecognized `share_printers` setting is MANUAL. |
+| 2.3.3.6 | Ensure Remote Apple Events Is Disabled | `systemsetup -getremoteappleevents` | Query failures (including permission restrictions) are MANUAL. |
+| 2.3.3.7 | Ensure Internet Sharing Is Disabled | `defaults read com.apple.nat NAT` | Missing/unrecognized NAT Enabled value is MANUAL. |
+| 2.3.3.10 | Ensure Bluetooth Sharing Is Disabled | `defaults -currentHost read com.apple.Bluetooth PrefKeyServicesEnabled` | Current-user preference only; missing/unreadable value is MANUAL. |
 | 2.6.5 | Ensure Gatekeeper Is Enabled | `spctl --status` | Does not assess all Gatekeeper policy, notarization, or managed-policy details. |
 
 The exact recommendation IDs and procedures are based on the current Tahoe
@@ -38,8 +43,7 @@ https://www.tenable.com/audits/CIS_Apple_macOS_26_Tahoe_v2.0.0_L1
 ## Explicitly not assessed
 
 The remaining Level 1 recommendations are not assessed. These include AirDrop,
-AirPlay Receiver, time synchronization, File Sharing, Printer Sharing,
-Remote Management, Remote Apple Events, Internet Sharing, Bluetooth Sharing,
+AirPlay Receiver, time synchronization, Remote Management,
 Time Machine encryption, audit configuration and retention, access control,
 privacy, Apple Intelligence settings, and FileVault's additional
 "cannot be disabled" requirement.

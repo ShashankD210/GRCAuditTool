@@ -783,12 +783,12 @@ def macos_cis_benchmark_metadata():
         "version": benchmark_version,
         "operating_system_version": product_version,
         "profile": "Level 1",
-        "recommendations_assessed": 11,
-        "recommendations_automated": 10,
+        "recommendations_assessed": 16,
+        "recommendations_automated": 15,
         "recommendations_manual": 1,
         "compliance_claim": False,
         "reference": "https://www.cisecurity.org/benchmark/apple_os",
-    }, "Eleven Level 1 recommendations are represented: ten automated and one manual; remaining recommendations are not assessed."
+    }, "Sixteen Level 1 recommendations are represented: fifteen automated and one manual; remaining recommendations are not assessed."
 
 
 def _macos_cis_level1_check(recommendation_id, title, func, evidence_source):
@@ -899,6 +899,75 @@ def macos_cis_security_responses_enabled():
     if first_status == PASS and second_status == PASS:
         return PASS, "ConfigDataInstall and CriticalUpdateInstall are both enabled."
     return MANUAL, f"Could not verify both security response preferences. {first_detail} {second_detail}"
+
+
+def _macos_launchd_service_disabled(service_label, service_title):
+    rc, out, _ = run(["/bin/launchctl", "print-disabled", "system"])
+    if rc != 0 or not out.strip():
+        return MANUAL, f"Could not query launchd policy for {service_title}."
+    for line in out.splitlines():
+        normalized = line.strip().lower()
+        if service_label.lower() in normalized:
+            if "=> disabled" in normalized:
+                return PASS, f"{service_title} is disabled in the system launchd policy."
+            if "=> enabled" in normalized:
+                return FAIL, f"{service_title} is enabled in the system launchd policy."
+            return MANUAL, f"{service_title} launchd state was not recognized."
+    return MANUAL, f"{service_title} was not present in the launchd disabled-service list."
+
+
+def macos_cis_file_sharing_disabled():
+    return _macos_launchd_service_disabled("com.apple.smbd", "File Sharing (SMB)")
+
+
+def macos_cis_printer_sharing_disabled():
+    rc, out, _ = run(["/usr/sbin/cupsctl"])
+    normalized = out.lower().replace(" ", "")
+    if rc != 0 or not out.strip():
+        return MANUAL, "Could not query CUPS printer-sharing configuration."
+    if "share_printers=0" in normalized or "share_printers=false" in normalized:
+        return PASS, "CUPS printer sharing is disabled."
+    if "share_printers=1" in normalized or "share_printers=true" in normalized:
+        return FAIL, "CUPS printer sharing is enabled."
+    return MANUAL, "CUPS output did not expose a recognizable share_printers setting."
+
+
+def macos_cis_remote_apple_events_disabled():
+    rc, out, _ = run(["/usr/sbin/systemsetup", "-getremoteappleevents"])
+    normalized = out.strip().lower()
+    if rc == 0 and normalized.endswith(": off"):
+        return PASS, "Remote Apple Events is disabled."
+    if rc == 0 and normalized.endswith(": on"):
+        return FAIL, "Remote Apple Events is enabled."
+    return MANUAL, "Could not determine Remote Apple Events status; elevated access may be required."
+
+
+def macos_cis_internet_sharing_disabled():
+    rc, out, _ = run([
+        "/usr/bin/defaults", "read",
+        "/Library/Preferences/SystemConfiguration/com.apple.nat", "NAT"
+    ])
+    normalized = out.lower().replace(" ", "")
+    if rc != 0 or not out.strip():
+        return MANUAL, "Could not read the Internet Sharing NAT configuration."
+    if "enabled=0" in normalized or "enabled=false" in normalized:
+        return PASS, "Internet Sharing NAT is disabled."
+    if "enabled=1" in normalized or "enabled=true" in normalized:
+        return FAIL, "Internet Sharing NAT is enabled."
+    return MANUAL, "Internet Sharing NAT output did not contain a recognizable Enabled value."
+
+
+def macos_cis_bluetooth_sharing_disabled():
+    rc, out, _ = run([
+        "/usr/bin/defaults", "-currentHost", "read",
+        "com.apple.Bluetooth", "PrefKeyServicesEnabled"
+    ])
+    value = out.strip().lower()
+    if rc == 0 and value in ("0", "false", "no"):
+        return PASS, "Bluetooth file receiving/sharing is disabled for the current user."
+    if rc == 0 and value in ("1", "true", "yes"):
+        return FAIL, "Bluetooth file receiving/sharing is enabled for the current user."
+    return MANUAL, "Could not determine the current user's Bluetooth Sharing preference."
 
 
 def macos_cis_update_deferment_manual():
@@ -1049,6 +1118,36 @@ MACOS_CIS_LEVEL1_CHECKS = [
         "Ensure Software Update Deferment Is 30 Days Or Less",
         macos_cis_update_deferment_manual,
         "Manual review of effective MDM/DDM enforcedSoftwareUpdateDelay",
+    ),
+    _macos_cis_level1_check(
+        "2.3.3.2",
+        "Ensure File Sharing Is Disabled",
+        macos_cis_file_sharing_disabled,
+        "/bin/launchctl print-disabled system (com.apple.smbd)",
+    ),
+    _macos_cis_level1_check(
+        "2.3.3.3",
+        "Ensure Printer Sharing Is Disabled",
+        macos_cis_printer_sharing_disabled,
+        "/usr/sbin/cupsctl (read-only configuration query)",
+    ),
+    _macos_cis_level1_check(
+        "2.3.3.6",
+        "Ensure Remote Apple Events Is Disabled",
+        macos_cis_remote_apple_events_disabled,
+        "/usr/sbin/systemsetup -getremoteappleevents",
+    ),
+    _macos_cis_level1_check(
+        "2.3.3.7",
+        "Ensure Internet Sharing Is Disabled",
+        macos_cis_internet_sharing_disabled,
+        "defaults read com.apple.nat NAT",
+    ),
+    _macos_cis_level1_check(
+        "2.3.3.10",
+        "Ensure Bluetooth Sharing Is Disabled",
+        macos_cis_bluetooth_sharing_disabled,
+        "defaults -currentHost read com.apple.Bluetooth PrefKeyServicesEnabled",
     ),
 ]
 
