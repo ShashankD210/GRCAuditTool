@@ -598,14 +598,14 @@ def _windows_cis_benchmark_check(recommendation_id, title, setting, requirement,
         benchmark={
             "authority": "CIS",
             "benchmark_family": "Microsoft Windows 11",
-            "profile": "Level 1",
+            "profile": profile,
             "recommendation_id": recommendation_id,
             "evidence_source": "secedit effective local security policy export / SAM policy registry",
         },
     )
 
 
-def _windows_server_2022_cis_check(recommendation_id, title, setting, requirement, predicate):
+def _windows_server_2022_cis_check(recommendation_id, title, setting, requirement, predicate, profile="Level 1"):
     return Check(
         recommendation_id,
         title,
@@ -670,6 +670,7 @@ WINDOWS_SERVER_2022_CIS_LEVEL1_MEMBER_CHECKS = [
         "LimitBlankPasswordUse",
         "Enabled (1)",
         lambda value: value == 1,
+        "Level 1 - Member Server",
     ),
     Check(
         "2.3.1.3",
