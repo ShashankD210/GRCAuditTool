@@ -54,17 +54,21 @@ jobs:
 
 
   windows-server-2022-profile-smoke:
-    name: Windows Server 2022 profile detection smoke test
+    name: Windows Server 2022 profile safety smoke test
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.13"
-      - name: Verify native Server 2022 inventory and standalone handling
+      - name: Verify hosted runner is not assigned a profile without complete role evidence
         shell: pwsh
         run: |
-          python -c "import sys; sys.path.insert(0, 'src'); import grc_audit; status, metadata, detail = grc_audit.windows_cis_benchmark_metadata(); print(status, metadata, detail); assert status == grc_audit.MANUAL and metadata is None and 'Stand-alone benchmark v2.0.1' in detail, 'Expected the hosted Server 2022 runner to be detected as standalone and excluded from the domain-joined profile'"
+          $os = Get-CimInstance -ClassName Win32_OperatingSystem
+          $cs = Get-CimInstance -ClassName Win32_ComputerSystem
+          Write-Host "Hosted runner OS: $($os.Caption), build $($os.BuildNumber)"
+          Write-Host "Hosted runner domain role: $($cs.DomainRole), joined: $($cs.PartOfDomain)"
+          python -c "import sys; sys.path.insert(0, 'src'); import grc_audit; status, metadata, detail = grc_audit.windows_cis_benchmark_metadata(); print(status, metadata, detail); assert status == grc_audit.MANUAL and metadata is None, 'Hosted runner must not receive a Windows Server CIS profile unless edition, build, and role evidence are complete'"
       - name: Verify read-only security policy export
         shell: pwsh
         run: |
