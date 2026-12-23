@@ -783,8 +783,8 @@ def macos_cis_benchmark_metadata():
         "version": benchmark_version,
         "operating_system_version": product_version,
         "profile": "Level 1",
-        "recommendations_assessed": 2,
-        "recommendations_automated": 2,
+        "recommendations_assessed": 5,
+        "recommendations_automated": 5,
         "recommendations_manual": 0,
         "compliance_claim": False,
         "reference": "https://www.cisecurity.org/benchmark/apple_os",
@@ -853,6 +853,45 @@ def macos_software_update():
     return MANUAL, "Could not query macOS Software Update status."
 
 
+
+def macos_firewall_stealth_mode():
+    rc, out, _ = run([
+        "/usr/libexec/ApplicationFirewall/socketfilterfw", "--getstealthmode"
+    ])
+    normalized = out.strip().lower()
+    if rc == 0 and normalized:
+        if "stealth mode is on" in normalized:
+            return PASS, "macOS Application Firewall stealth mode is enabled."
+        if "stealth mode is off" in normalized:
+            return FAIL, "macOS Application Firewall stealth mode is disabled."
+    return MANUAL, "Could not determine macOS Application Firewall stealth mode."
+
+
+def macos_screen_sharing_disabled():
+    rc, out, _ = run(["/bin/launchctl", "print-disabled", "system"])
+    if rc != 0 or not out.strip():
+        return MANUAL, "Could not query the system launchd disabled-service list."
+    for line in out.splitlines():
+        normalized = line.strip().lower()
+        if "com.apple.screensharing" in normalized:
+            if "=> disabled" in normalized:
+                return PASS, "The system launchd policy disables Screen Sharing."
+            if "=> enabled" in normalized:
+                return FAIL, "The system launchd policy enables Screen Sharing."
+            return MANUAL, "Screen Sharing launchd policy was present but not recognized."
+    return MANUAL, "Screen Sharing was not present in the launchd disabled-service list."
+
+
+def macos_remote_login_disabled():
+    rc, out, _ = run(["/usr/sbin/systemsetup", "-getremotelogin"])
+    normalized = out.strip().lower()
+    if rc == 0 and normalized.endswith(": off"):
+        return PASS, "Remote Login (SSH) is disabled."
+    if rc == 0 and normalized.endswith(": on"):
+        return FAIL, "Remote Login (SSH) is enabled."
+    return MANUAL, "Could not determine Remote Login status; systemsetup may require elevated access."
+
+
 def macos_guest_account():
     rc, out, _ = run("defaults read /Library/Preferences/com.apple.loginwindow GuestEnabled")
     if rc == 0 and out.strip() in ("0", "1"):
@@ -891,6 +930,24 @@ MACOS_CIS_LEVEL1_CHECKS = [
         "Ensure Gatekeeper Is Enabled",
         macos_gatekeeper,
         "spctl --status",
+    ),
+    _macos_cis_level1_check(
+        "2.2.2",
+        "Ensure Firewall Stealth Mode Is Enabled",
+        macos_firewall_stealth_mode,
+        "/usr/libexec/ApplicationFirewall/socketfilterfw --getstealthmode",
+    ),
+    _macos_cis_level1_check(
+        "2.3.3.1",
+        "Ensure Screen Sharing Is Disabled",
+        macos_screen_sharing_disabled,
+        "/bin/launchctl print-disabled system",
+    ),
+    _macos_cis_level1_check(
+        "2.3.3.4",
+        "Ensure Remote Login Is Disabled",
+        macos_remote_login_disabled,
+        "/usr/sbin/systemsetup -getremotelogin",
     ),
 ]
 
