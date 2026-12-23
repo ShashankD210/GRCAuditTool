@@ -179,10 +179,23 @@ def linux_firewall():
         return WARN, "No dedicated firewall manager (ufw/firewalld) found and iptables INPUT policy is ACCEPT with no rules."
     return MANUAL, "No supported firewall manager (ufw/firewalld) detected. Verify iptables/nftables rules manually."
 def linux_disk_encryption():
-    rc, out, _ = run("lsblk -o NAME,FSTYPE")
-    if rc == 0 and "crypto_LUKS" in out:
-        return PASS, "At least one LUKS-encrypted block device was found."
-    return WARN, "No LUKS-encrypted volumes detected via lsblk. Confirm full-disk encryption status manually if required by policy."
+    rc, root_source, _ = run(["findmnt", "-n", "-o", "SOURCE", "--target", "/"])
+    if rc != 0 or not root_source.startswith("/dev/"):
+        return MANUAL, "Could not identify a block-device source for the root filesystem; verify encryption manually."
+    rc, out, _ = run(["lsblk", "--inverse", "--json", "--output", "NAME,TYPE,FSTYPE", root_source])
+    if rc != 0 or not out.strip():
+        return MANUAL, "Could not inspect the root filesystem block-device ancestry with lsblk."
+    try:
+        devices = json.loads(out).get("blockdevices", [])
+        def has_luks_ancestor(device):
+            if str(device.get("fstype") or "").lower() == "crypto_luks":
+                return True
+            return any(has_luks_ancestor(child) for child in device.get("children", []))
+        if any(has_luks_ancestor(device) for device in devices):
+            return PASS, "The root filesystem block-device ancestry includes a LUKS container. Other data volumes are not assessed."
+        return WARN, "No LUKS ancestor was identified for the root filesystem. Other data volumes are not assessed; verify policy requirements manually."
+    except (ValueError, TypeError, AttributeError):
+        return MANUAL, "lsblk returned an unexpected JSON structure; verify root filesystem encryption manually."
 
 
 def linux_auditd():
@@ -206,8 +219,10 @@ def linux_auditd():
 
 def linux_updates_pending():
     if which("apt"):
-        rc, out, _ = run("apt list --upgradable 2>/dev/null | tail -n +2", timeout=20)
-        count = len([l for l in out.splitlines() if l.strip()])
+        rc, out, _ = run(["apt", "list", "--upgradable"], timeout=20)
+        if rc != 0:
+            return MANUAL, f"Could not determine apt update status (exit code {rc}); repository metadata or permissions may have failed."
+        count = len([line for line in out.splitlines() if line.strip() and not line.startswith("Listing...")])
         if count == 0:
             return PASS, "No pending apt package upgrades."
         return WARN, f"{count} apt package(s) have pending upgrades."
@@ -272,7 +287,7 @@ def linux_wheel_sudo_members():
 
 LINUX_CHECKS = [
     Check("NET-01", "Host-based firewall is active", "Network Security", linux_firewall),
-    Check("ENC-01", "Disk encryption (LUKS) in use", "Encryption", linux_disk_encryption),
+    Check("ENC-01", "Root filesystem has a LUKS-backed block device", "Encryption", linux_disk_encryption),
     Check("LOG-01", "Linux audit subsystem enabled", "Logging & Auditing", linux_auditd),
     Check("PATCH-01", "OS package updates are current", "Patch Management", linux_updates_pending),
     Check("ACC-06", "SSH root login restricted", "Access Control", linux_root_login_ssh),
