@@ -50,7 +50,7 @@ jobs:
         if: matrix.os == 'windows-latest' && matrix.python-version == '3.13'
         shell: pwsh
         run: |
-          python -c "import sys; sys.path.insert(0, 'src'); import grc_audit; values, error = grc_audit._windows_cis_password_policy_snapshot(); assert values is not None, error; required = {'PasswordHistorySize', 'MaximumPasswordAge', 'MinimumPasswordAge', 'MinimumPasswordLength', 'PasswordComplexity', 'ClearTextPassword', 'RelaxMinimumPasswordLengthLimits'}; missing = required.difference(values); assert not missing, f'Missing policy values: {sorted(missing)}'; print('Windows effective security policy export passed')"
+          python -c "import sys; sys.path.insert(0, 'src'); import grc_audit; values, error = grc_audit._windows_cis_account_policy_snapshot(); assert values is not None, error; required = {'PasswordHistorySize', 'MaximumPasswordAge', 'MinimumPasswordAge', 'MinimumPasswordLength', 'PasswordComplexity', 'ClearTextPassword', 'RelaxMinimumPasswordLengthLimits', 'LockoutDuration', 'LockoutBadCount', 'ResetLockoutCount'}; missing = required.difference(values); assert not missing, f'Missing policy values: {sorted(missing)}'; print('Windows effective security policy export passed')"
 
   build:
     name: Build executable (${{ matrix.os }})
