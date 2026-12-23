@@ -1408,7 +1408,10 @@ def macos_mdm_enrollment_status():
 
 
 def macos_local_account_inventory():
-    """Return a read-only inventory of local human-range UIDs and direct admin members."""
+    """Return a read-only inventory of local directory records with UID >= 500 and direct admin members.
+
+    UID >= 500 is an inventory filter, not proof that an account is human or interactive.
+    """
     users_rc, users_out, _ = run(["/usr/bin/dscl", ".", "-list", "/Users", "UniqueID"])
     admins_rc, admins_out, _ = run(["/usr/bin/dscl", ".", "-read", "/Groups/admin", "GroupMembership"])
     if users_rc != 0 or admins_rc != 0:
@@ -1428,12 +1431,12 @@ def macos_local_account_inventory():
     if admin_line is None:
         return MANUAL, "The admin group response did not contain a GroupMembership attribute; nested or directory-backed membership may require separate review."
     admin_members = sorted(set(admin_line.split()))
-    account_names = sorted(name for name, _ in accounts)
-    account_list = ", ".join(account_names) or "none"
+    account_list = ", ".join(f"{name} (UID {uid})" for name, uid in sorted(accounts)) or "none"
     admin_list = ", ".join(admin_members) or "none"
-    return INFO, (f"Local accounts with UID >= 500: {len(account_names)} ({account_list}). "
+    return INFO, (f"Local directory records with UID >= 500: {len(accounts)} ({account_list}). "
                   f"Direct admin-group members: {len(admin_members)} ({admin_list}). "
-                  "This is a local directory snapshot only; it does not resolve nested groups, mobile/network accounts, secure-token status, or enterprise identity lifecycle.")
+                  "UID >= 500 is not a human-account classification. This local-node snapshot does not resolve nested groups, "
+                  "mobile/network accounts, secure-token status, login capability, authorization approval, or enterprise identity lifecycle.")
 
 MACOS_CHECKS = [
     Check("NET-01", "Application Firewall enabled", "Network Security", macos_firewall),
