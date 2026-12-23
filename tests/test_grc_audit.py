@@ -534,7 +534,9 @@ class MacOSCISLevel1Tests(unittest.TestCase):
         self.assertEqual(metadata["version"], "2.0.0")
         self.assertEqual(metadata["profile"], "Level 1")
         self.assertFalse(metadata["compliance_claim"])
+        self.assertEqual(metadata["recommendations_total"], 93)
         self.assertEqual(metadata["recommendations_assessed"], 53)
+        self.assertEqual(metadata["recommendations_unassessed"], 40)
         manual = sum(1 for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS if check.func.__name__.endswith("_manual"))
         automated = len(grc_audit.MACOS_CIS_LEVEL1_CHECKS) - manual
         self.assertEqual(metadata["recommendations_automated"], automated)
