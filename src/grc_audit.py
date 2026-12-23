@@ -7,7 +7,7 @@ performs a lightweight Governance, Risk & Compliance style technical check
 against common CIS-Benchmark-aligned controls, using only the Python
 standard library plus native OS command-line utilities that ship with the
 operating system (or common open-source packages such as ufw/firewalld,
-auditd, etc.). No third-party services or network calls are made.
+auditd, etc.). No telemetry or report uploads occur; selected package-update checks may contact configured OS update repositories.
 
 Output: a self-contained HTML report + a machine-readable JSON report.
 
