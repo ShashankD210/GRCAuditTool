@@ -14,8 +14,8 @@ https://www.tenable.com/audits/CIS_Apple_macOS_26_Tahoe_v2.0.0_L1
 
 ## Implemented recommendations
 
-The current implementation represents twenty-eight recommendations: twenty-six automated
-checks and two manual reviews. All automated checks are read-only.
+The current implementation represents thirty-one recommendations: twenty-six automated
+checks and five manual reviews. All automated checks are read-only.
 
 | ID | Requirement | Evidence | Limitation |
 |---|---|---|---|
@@ -47,6 +47,9 @@ checks and two manual reviews. All automated checks are read-only.
 | 2.3.2.2 | Ensure the Time Service Is Enabled | `launchctl print system/com.apple.timed` | If service cannot be queried and no explicit disabled state is found, MANUAL. |
 | 2.6.6 | Ensure FileVault Is Enabled and Cannot Be Disabled | `fdesetup status` plus effective `dontAllowFDEDisable` policy | FileVault must be on and effective policy must prevent disabling; missing policy is MANUAL. |
 | 2.10.3 | Ensure Wake for Network Access Is Disabled | `pmset -g custom` (`womp` across reported power profiles) | Missing power-profile data is MANUAL; any enabled profile is FAIL. |
+| 2.3.3.5 | Ensure Remote Management Is Disabled | Apple Remote Desktop / Remote Management Sharing state | MANUAL: verify in System Settings; do not infer from Screen Sharing. |
+| 2.3.4.2 | Ensure Time Machine Backup Volumes Are Encrypted When Enabled | Configured Time Machine destinations and each destination volume | MANUAL: inventory destinations; if Time Machine is disabled, record applicability evidence. |
+| 2.6.8 | Ensure Administrator Password Is Required for System-Wide Preferences | Authorization database rights for `system.preferences` | MANUAL: review effective authorization database; admin-group membership alone is insufficient. |
 
 The exact recommendation IDs and procedures are based on the current Tahoe
 v2.0.0 audit index and item pages:
