@@ -54,10 +54,7 @@ Windows 11 and Windows Server 2022 have separate benchmark mappings. The Windows
 
 ## CIS Apple macOS Level 1 (partial implementation)
 
-The macOS assessor selects the published CIS Level 1 benchmark version by
-macOS major release and currently evaluates recommendations 2.2.1 (firewall)
-and 2.6.5 (Gatekeeper) only. All other Level 1 recommendations remain
-unassessed; unsupported macOS releases require manual profile selection.
+The macOS assessor currently targets CIS Apple macOS 26 Tahoe Benchmark v2.0.0 Level 1 and evaluates recommendations 2.2.1 (firewall) and 2.6.5 (Gatekeeper) only. Other macOS releases and all remaining Level 1 recommendations require manual assessment.
 See [CIS Apple macOS Level 1](docs/CIS-APPLE-MACOS-LEVEL1.md) for exact scope
 and limitations. This is not a CIS compliance claim.
 
