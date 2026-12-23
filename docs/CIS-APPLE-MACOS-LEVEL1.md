@@ -14,8 +14,8 @@ https://www.tenable.com/audits/CIS_Apple_macOS_26_Tahoe_v2.0.0_L1
 
 ## Implemented recommendations
 
-The current implementation represents thirty-one recommendations: twenty-six automated
-checks and five manual reviews. All automated checks are read-only.
+The current implementation represents thirty-five recommendations: twenty-six automated
+checks and nine manual reviews. All automated checks are read-only.
 
 | ID | Requirement | Evidence | Limitation |
 |---|---|---|---|
@@ -50,6 +50,10 @@ checks and five manual reviews. All automated checks are read-only.
 | 2.3.3.5 | Ensure Remote Management Is Disabled | Apple Remote Desktop / Remote Management Sharing state | MANUAL: verify in System Settings; do not infer from Screen Sharing. |
 | 2.3.4.2 | Ensure Time Machine Backup Volumes Are Encrypted When Enabled | Configured Time Machine destinations and each destination volume | MANUAL: inventory destinations; if Time Machine is disabled, record applicability evidence. |
 | 2.6.8 | Ensure Administrator Password Is Required for System-Wide Preferences | Authorization database rights for `system.preferences` | MANUAL: review effective authorization database; admin-group membership alone is insufficient. |
+| 2.4.1 | Audit Menu Bar and Control Center Icons | Current menu bar and Control Center configuration | MANUAL: compare against the organization's approved icon/visibility baseline. |
+| 2.7.1 | Ensure Screen Saver Hot Corners Are Secure for the Current User | Four current-user hot-corner assignments | MANUAL: review each action against the organization's approved policy. |
+| 2.8.1 | Audit Universal Control Settings | Universal Control and cross-device sharing settings | MANUAL: compare device discovery and sharing with organizational policy. |
+| 2.9.1 | Ensure Help Apple Improve Search Is Disabled | Effective privacy/search setting | MANUAL: missing preferences are not treated as disabled. |
 
 The exact recommendation IDs and procedures are based on the current Tahoe
 v2.0.0 audit index and item pages:
@@ -57,7 +61,7 @@ https://www.tenable.com/audits/CIS_Apple_macOS_26_Tahoe_v2.0.0_L1
 
 ## Explicitly not assessed
 
-The remaining Level 1 recommendations are not assessed. These include AirDrop/Apple Intelligence and analytics privacy controls beyond the two newly assessed sharing controls, Siri-related controls, menu-bar and Control Center configuration, Universal Control, Help Apple Improve Search, Power Nap, secure hot-corner settings, and additional account/system integrity controls.
+The remaining Level 1 recommendations are not assessed. These include AirDrop/Apple Intelligence and analytics privacy controls beyond the two newly assessed sharing controls, Siri-related controls, Power Nap, and additional account/system integrity controls.
 
 Recommendation 2.6.6 now combines the FileVault encryption status with the
 effective `dontAllowFDEDisable` policy. It returns PASS only when both are
