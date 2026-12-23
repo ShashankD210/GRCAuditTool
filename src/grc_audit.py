@@ -582,7 +582,7 @@ WINDOWS_CIS_LEVEL1_ACCOUNT_POLICY_CHECKS = [
         "2.3.1.1",
         "Accounts: Guest account status is disabled",
         "CIS Windows 11 Benchmark — Level 1",
-        windows_guest_account,
+        lambda: windows_guest_account(),
         benchmark={
             "authority": "CIS",
             "benchmark_family": "Microsoft Windows 11",
