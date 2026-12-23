@@ -573,7 +573,7 @@ def render_html(report):
             nist_refs = mapping.get("nist_csf_2_0", [])
             cis_text = ", ".join(cis_refs) if cis_refs else ("conditional candidates: " + ", ".join(cis_candidates) if cis_candidates else "none assigned")
             nist_text = ", ".join(nist_refs) if nist_refs else "none assigned"
-            mapping_status = mapping.get("mapping_status", "indicative")
+            mapping_status = mapping.get("mapping_status", "none")
             mapping_detail = f"CIS Controls v8.1: {cis_text}; NIST CSF 2.0: {nist_text}. {mapping.get('rationale', '')}"
             trs += f"""
             <tr>
