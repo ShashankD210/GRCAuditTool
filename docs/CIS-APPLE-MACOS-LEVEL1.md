@@ -57,7 +57,7 @@ https://www.tenable.com/audits/CIS_Apple_macOS_26_Tahoe_v2.0.0_L1
 
 ## Explicitly not assessed
 
-The remaining Level 1 recommendations are not assessed. These include Remote Management, Time Machine volume encryption, the administrator-password requirement for system-wide preferences, AirDrop/Apple Intelligence and analytics privacy controls beyond the two newly assessed sharing controls, Siri-related controls, menu-bar and Control Center configuration, Universal Control, Help Apple Improve Search, Power Nap, secure hot-corner settings, and additional account/system integrity controls.
+The remaining Level 1 recommendations are not assessed. These include AirDrop/Apple Intelligence and analytics privacy controls beyond the two newly assessed sharing controls, Siri-related controls, menu-bar and Control Center configuration, Universal Control, Help Apple Improve Search, Power Nap, secure hot-corner settings, and additional account/system integrity controls.
 
 Recommendation 2.6.6 now combines the FileVault encryption status with the
 effective `dontAllowFDEDisable` policy. It returns PASS only when both are
