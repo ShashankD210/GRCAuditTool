@@ -2,54 +2,57 @@
 
 ## Benchmark selection
 
-This implementation targets the current, independently verified profile:
-**CIS Apple macOS 26 Tahoe Benchmark v2.0.0, Level 1**.
+This implementation targets **CIS Apple macOS 26 Tahoe Benchmark v2.0.0,
+Level 1**. The OS release is read from `/usr/bin/sw_vers -productVersion`.
+Only major version 26 selects this profile. Other releases receive MANUAL
+until their exact benchmark versions and recommendation procedures are reviewed.
 
-The OS release is read from `/usr/bin/sw_vers -productVersion`. Only major
-version 26 selects this profile. Other releases (including macOS 27 Golden
-Gate, macOS 15 Sequoia, and macOS 14 Sonoma) receive a MANUAL result until
-their exact benchmark versions and recommendation procedures are separately
-reviewed and tested.
+CIS catalogue: https://www.cisecurity.org/benchmark/apple_os
 
-CIS benchmark catalogue:
-https://www.cisecurity.org/benchmark/apple_os
-
-Tenable's public audit index for the selected profile lists 93 estimated
-Level 1 items:
+Tenable's current audit index lists 93 estimated Level 1 items:
 https://www.tenable.com/audits/CIS_Apple_macOS_26_Tahoe_v2.0.0_L1
 
 ## Implemented recommendations
 
-The first increment assesses only two recommendations, using read-only native
-commands:
+The current implementation represents eleven recommendations: ten automated
+checks and one manual MDM/DDM review. All automated checks are read-only.
 
-| Recommendation | Requirement | Evidence | Limitation |
+| ID | Requirement | Evidence | Limitation |
 |---|---|---|---|
-| 2.2.1 | Ensure Firewall Is Enabled | `/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate` | Does not assess stealth mode (2.2.2), individual firewall rules, or MDM policy provenance. |
+| 1.1 | Ensure Apple-provided Software Updates Are Installed | `softwareupdate -l` | Requires Apple update service/network access; query failure is MANUAL; available updates are FAIL. |
+| 1.2 | Ensure Download New Updates When Available Is Enabled | `defaults read /Library/Preferences/com.apple.SoftwareUpdate AutomaticDownload` | Missing/unreadable preference is MANUAL; managed/DDM state may require manual review. |
+| 1.3 | Ensure Install of macOS Updates Is Enabled | `defaults read /Library/Preferences/com.apple.SoftwareUpdate AutomaticallyInstallMacOSUpdates` | Missing/unreadable preference is MANUAL. |
+| 1.4 | Ensure Install Application Updates from the App Store Is Enabled | `defaults read /Library/Preferences/com.apple.commerce AutoUpdate` | Missing/unreadable preference is MANUAL. |
+| 1.5 | Ensure Install Security Responses and System Files Is Enabled | `ConfigDataInstall` and `CriticalUpdateInstall` preferences | Both values must be enabled; missing/unreadable values are MANUAL. |
+| 1.6 | Ensure Software Update Deferment Is 30 Days Or Less | Effective MDM/DDM `enforcedSoftwareUpdateDelay` | Manual review only; no automated PASS is emitted without reliable effective-profile evidence. |
+| 2.2.1 | Ensure Firewall Is Enabled | `socketfilterfw --getglobalstate` | Does not inspect individual firewall rules or MDM policy provenance. |
+| 2.2.2 | Ensure Firewall Stealth Mode Is Enabled | `socketfilterfw --getstealthmode` | Does not inspect MDM policy provenance. |
+| 2.3.3.1 | Ensure Screen Sharing Is Disabled | `launchctl print-disabled system` | Missing/unrecognized policy is MANUAL; absent service is not inferred as disabled. |
+| 2.3.3.4 | Ensure Remote Login Is Disabled | `systemsetup -getremotelogin` | Query failures (including permission restrictions) are MANUAL; endpoint-client recommendation. |
 | 2.6.5 | Ensure Gatekeeper Is Enabled | `spctl --status` | Does not assess all Gatekeeper policy, notarization, or managed-policy details. |
 
-Tenable's current Level 1 audit index identifies these exact recommendation
-IDs for macOS 26 Tahoe v2.0.0. See:
+The exact recommendation IDs and procedures are based on the current Tahoe
+v2.0.0 audit index and item pages:
 https://www.tenable.com/audits/CIS_Apple_macOS_26_Tahoe_v2.0.0_L1
-
-These are two automated recommendation checks, not the full Level 1 profile.
-The existing FileVault check does not prove the additional requirement that
-FileVault cannot be disabled, so it is not counted as recommendation 2.6.6.
-Likewise, the existing generic update check is not treated as proof of the
-separate automatic-update settings in section 1.
 
 ## Explicitly not assessed
 
-The remaining Level 1 recommendations are not assessed in this increment.
-In particular, the tool does not yet claim coverage for automatic update
-configuration, stealth mode, sharing services, AirDrop/AirPlay, time settings,
-MDM-enforced FileVault, user/password policy, audit configuration, logging
-retention, or privacy and Apple Intelligence settings.
+The remaining Level 1 recommendations are not assessed. These include AirDrop,
+AirPlay Receiver, time synchronization, File Sharing, Printer Sharing,
+Remote Management, Remote Apple Events, Internet Sharing, Bluetooth Sharing,
+Time Machine encryption, audit configuration and retention, access control,
+privacy, Apple Intelligence settings, and FileVault's additional
+"cannot be disabled" requirement.
+
+The existing FileVault status check is not counted as recommendation 2.6.6:
+it does not prove that FileVault cannot be disabled through effective policy.
+The existing generic update check is also not treated as proof of the distinct
+automatic-update settings.
 
 The current macOS CI runner is not a representative managed enterprise Mac.
 CI verifies parsing, profile selection, and command-result handling with
-fixtures; it does not prove the configuration of a customer device or its MDM
-profiles.
+fixtures; it does not prove a customer's MDM/DDM state or actual device
+configuration.
 
-No remediation is performed. The audit is read-only. A PASS for either
-implemented recommendation is not a CIS compliance determination.
+No remediation is performed. A PASS on an implemented recommendation is not
+a CIS compliance determination.
