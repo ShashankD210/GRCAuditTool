@@ -24,6 +24,7 @@ import html
 import json
 import os
 import platform
+import shlex
 import shutil
 import socket
 import subprocess
@@ -36,10 +37,12 @@ VERSION = "1.1.1"
 # --------------------------------------------------------------------------
 
 def run(cmd, timeout=8):
-    """Run a shell command, return (returncode, stdout, stderr). Never raises."""
+    """Run a native command without a shell; return (returncode, stdout, stderr)."""
     try:
+        # Always execute an argument vector; never invoke a shell for audit commands.
+        args = list(cmd) if isinstance(cmd, (list, tuple)) else shlex.split(cmd)
         p = subprocess.run(
-            cmd, shell=isinstance(cmd, str), capture_output=True,
+            args, shell=False, capture_output=True,
             text=True, timeout=timeout
         )
         return p.returncode, (p.stdout or "").strip(), (p.stderr or "").strip()
