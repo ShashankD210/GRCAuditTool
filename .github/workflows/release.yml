@@ -55,6 +55,25 @@ jobs:
       - name: Build executable (Windows)
         if: matrix.os == 'windows-latest'
         run: cmd /c build_windows.bat
+      - name: Smoke-test Linux executable
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          mkdir -p smoke
+          ./dist/linux/grc-audit-linux --json-only --out smoke
+          python -c "import glob,json; p=glob.glob('smoke/*.json'); assert len(p)==1; d=json.load(open(p[0], encoding='utf-8')); assert d['version']=='1.1.1' and d['results']; print('Linux binary smoke test passed')"
+      - name: Smoke-test Windows executable
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force smoke | Out-Null
+          .\dist\windows\grc-audit-windows.exe --json-only --out smoke
+          python -c "import glob,json; p=glob.glob('smoke/*.json'); assert len(p)==1; d=json.load(open(p[0], encoding='utf-8')); assert d['version']=='1.1.1' and d['results']; print('Windows binary smoke test passed')"
+      - name: Smoke-test macOS executable
+        if: matrix.os == 'macos-latest'
+        run: |
+          mkdir -p smoke
+          ./dist/macos/grc-audit-macos --json-only --out smoke
+          python -c "import glob,json; p=glob.glob('smoke/*.json'); assert len(p)==1; d=json.load(open(p[0], encoding='utf-8')); assert d['version']=='1.1.1' and d['results']; print('macOS binary smoke test passed')"
       - name: Verify macOS signing and notarization secrets
         if: matrix.os == 'macos-latest'
         env:
@@ -131,6 +150,10 @@ jobs:
           pattern: grc-audit-*
           path: dist
           merge-multiple: true
+      - name: Generate SHA-256 checksums
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS
       - name: Create release and attach binaries
         uses: softprops/action-gh-release@v2
         with:
