@@ -50,3 +50,8 @@ CIS Controls Safeguards are not the same thing as the detailed CIS Benchmarks fo
 6. Regression fixtures for compliant, non-compliant, not-applicable, and indeterminate states.
 
 Until this data exists, the tool must not label itself CIS Benchmark compliant or calculate a CIS Benchmark compliance percentage.
+
+## Windows 11 CIS Benchmark Level 1 (partial implementation)
+
+The Windows 11-specific recommendation assessment is documented in [CIS-WINDOWS11-LEVEL1.md](CIS-WINDOWS11-LEVEL1.md). The tool detects the Windows edition, selects CIS Windows 11 Enterprise v5.1.1 or Stand-alone v5.0.1 where supported, and evaluates recommendations 1.1.1–1.1.7 (password policy). Other Level 1 recommendations remain unassessed. This partial evidence is not a CIS compliance determination and is excluded from the separate heuristic technical score.
+
