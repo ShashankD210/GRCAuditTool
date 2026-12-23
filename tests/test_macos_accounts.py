@@ -16,7 +16,7 @@ class MacOSLocalAccountInventoryTests(unittest.TestCase):
             status, detail = grc_audit.macos_local_account_inventory()
         self.assertEqual(status, grc_audit.INFO)
         self.assertIn('Local accounts with UID >= 500: 3', detail)
-        self.assertIn('alice, bob, _shared', detail)
+        self.assertIn('_shared, alice, bob', detail)
         self.assertIn('Direct admin-group members: 2 (alice, root)', detail)
 
     def test_unreadable_directory_evidence_is_manual(self):
