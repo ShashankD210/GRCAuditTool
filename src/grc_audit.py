@@ -1376,8 +1376,10 @@ def macos_local_account_inventory():
         return MANUAL, "The admin group response did not contain a GroupMembership attribute; nested or directory-backed membership may require separate review."
     admin_members = sorted(set(admin_line.split()))
     account_names = sorted(name for name, _ in accounts)
-    return INFO, (f"Local accounts with UID >= 500: {len(account_names)} ({", ".join(account_names) or "none"}). "
-                  f"Direct admin-group members: {len(admin_members)} ({", ".join(admin_members) or "none"}). "
+    account_list = ", ".join(account_names) or "none"
+    admin_list = ", ".join(admin_members) or "none"
+    return INFO, (f"Local accounts with UID >= 500: {len(account_names)} ({account_list}). "
+                  f"Direct admin-group members: {len(admin_members)} ({admin_list}). "
                   "This is a local directory snapshot only; it does not resolve nested groups, mobile/network accounts, secure-token status, or enterprise identity lifecycle.")
 
 MACOS_CHECKS = [
