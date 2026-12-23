@@ -15,7 +15,7 @@ a lightweight technical audit of the local machine with indicative CIS Controls 
 | Category | Linux | Windows | macOS |
 |---|---|---|---|
 | Network Security | Firewall (ufw/firewalld), common TCP ports on IPv4 loopback | Windows Firewall, common TCP ports on IPv4 loopback | Application Firewall, common TCP ports on IPv4 loopback |
-| Encryption | LUKS disk encryption | BitLocker | FileVault |
+| Encryption | LUKS backing for the root filesystem (other volumes not assessed) | BitLocker on all enumerated fixed OS/data volumes | FileVault status |
 | Endpoint Protection | — | Windows Defender | Gatekeeper, SIP |
 | Logging & Auditing | auditd | — | — |
 | Patch Management | apt/dnf/yum pending updates | Recent hotfix history | Pending software updates |
@@ -80,7 +80,7 @@ coverage of some checks, but should be done only when appropriate.
 
 The heuristic technical check score is a lightweight indicator, not a compliance percentage or certification. INFO and
 MANUAL results are excluded from the score; WARN and FAIL results are included.
-Some platform checks are best-effort and must be validated against your actual policy and benchmark version. The CIS Controls v8.1 and NIST CSF 2.0 references are indicative crosswalks only, not official certification mappings, a full CIS Benchmark mapping, or evidence of framework conformance. Reports label crosswalks as conditional, partial, indicative, or unmapped where appropriate; review the evidence limitation and select the correct asset profile before relying on a reference. Exact CIS Benchmark references require a selected operating-system benchmark, version, profile, and verified test procedure.
+Some platform checks are best-effort and must be validated against your actual policy and benchmark version. The CIS Controls v8.1 and NIST CSF 2.0 references are indicative crosswalks only, not official certification mappings, a full CIS Benchmark mapping, or evidence of framework conformance. See [Framework Crosswalk Methodology](docs/FRAMEWORK-MAPPINGS.md) for the control-by-control rationale and evidence limitations. Reports label crosswalks as conditional, partial, indicative, or unmapped where appropriate; review the evidence limitation and select the correct asset profile before relying on a reference. Exact CIS Benchmark references require a selected operating-system benchmark, version, profile, and verified test procedure.
 
 The common-port check probes IPv4 loopback only; it is not a full listener inventory or network scan and does not verify services bound only to other interfaces or IPv6.
 
