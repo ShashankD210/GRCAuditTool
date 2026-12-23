@@ -1,4 +1,2 @@
-[bandit]
-# B608 is a false positive on the static HTML report template; this application has no SQL layer.
-# Remove this skip if database query construction is ever introduced.
-skips = B608
+skips:
+  - B608
