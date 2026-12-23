@@ -14,8 +14,8 @@ https://www.tenable.com/audits/CIS_Apple_macOS_26_Tahoe_v2.0.0_L1
 
 ## Implemented recommendations
 
-The current implementation represents forty-seven recommendations: twenty-nine automated
-checks and eighteen manual reviews. All automated checks are read-only.
+The current implementation represents fifty-three recommendations: twenty-nine automated
+checks and twenty-four manual reviews. All automated checks are read-only.
 
 | ID | Requirement | Evidence | Limitation |
 |---|---|---|---|
@@ -66,6 +66,12 @@ checks and eighteen manual reviews. All automated checks are read-only.
 | 2.5.1.7 | Ensure Mail Smart Replies Are Disabled | Effective Apple Intelligence / MDM restrictions | MANUAL: verify the current OS-specific managed payload and organization policy. |
 | 2.5.2.1 | Ensure Siri Is Disabled | Effective user and MDM settings | MANUAL: missing local preference is not treated as disabled. |
 | 2.5.2.2 | Ensure Listen for Siri Is Disabled | Effective user and MDM settings | MANUAL: verify voice activation settings and policy. |
+| 2.6.3.1 | Ensure Share Mac Analytics Is Disabled | Effective analytics and MDM privacy settings | MANUAL: verify the effective system policy. |
+| 2.6.3.2 | Ensure Improve Siri & Dictation Is Disabled | Effective Siri and Dictation analytics settings | MANUAL: verify the effective user and managed settings. |
+| 2.6.3.3 | Ensure Improve Assistive Voice Features Is Disabled | Effective accessibility analytics settings | MANUAL: verify the effective user and managed settings. |
+| 2.6.3.4 | Ensure Share with App Developers Is Disabled | Effective analytics privacy setting | MANUAL: verify the effective setting and policy. |
+| 2.6.3.5 | Ensure Share iCloud Analytics Is Disabled | Effective iCloud analytics setting | MANUAL: verify the effective Apple account / managed setting. |
+| 2.6.4 | Ensure Limit Ad Tracking Is Enabled | Per-user `allowApplePersonalizedAdvertising` setting and effective profile | MANUAL: all local users must be reviewed; this implementation does not enumerate every user profile. |
 
 The exact recommendation IDs and procedures are based on the current Tahoe
 v2.0.0 audit index and item pages:
@@ -73,7 +79,7 @@ https://www.tenable.com/audits/CIS_Apple_macOS_26_Tahoe_v2.0.0_L1
 
 ## Explicitly not assessed
 
-The remaining Level 1 recommendations are not assessed. These include AirDrop/analytics privacy controls beyond the currently represented controls, Power Nap, and additional account/system integrity controls.
+The remaining Level 1 recommendations are not assessed. These include AirDrop/additional analytics privacy controls, Power Nap, and additional account/system integrity controls.
 
 Recommendation 2.6.6 now combines the FileVault encryption status with the
 effective `dontAllowFDEDisable` policy. It returns PASS only when both are
