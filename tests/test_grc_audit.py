@@ -522,8 +522,6 @@ class LinuxAuditTests(unittest.TestCase):
         self.assertEqual(status, grc_audit.FAIL)
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 
@@ -574,3 +572,7 @@ class MacOSCISLevel1Tests(unittest.TestCase):
             result = check.run()
         self.assertEqual(result["status"], grc_audit.PASS)
         self.assertEqual(result["benchmark"]["recommendation_id"], "2.6.5")
+
+
+if __name__ == "__main__":
+    unittest.main()
