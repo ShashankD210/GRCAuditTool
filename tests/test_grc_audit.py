@@ -54,6 +54,25 @@ class AuditContextTests(unittest.TestCase):
 
 
 
+class RunCommandSafetyTests(unittest.TestCase):
+    def test_string_commands_are_split_and_run_without_a_shell(self):
+        completed = type("Completed", (), {"returncode": 0, "stdout": "ok", "stderr": ""})()
+        with patch.object(grc_audit.subprocess, "run", return_value=completed) as mocked:
+            result = grc_audit.run('reg query "HKCU\\Control Panel\\Desktop" /v ScreenSaveTimeOut')
+        args = mocked.call_args.args[0]
+        self.assertEqual(args, ["reg", "query", "HKCU\\Control Panel\\Desktop", "/v", "ScreenSaveTimeOut"])
+        self.assertFalse(mocked.call_args.kwargs["shell"])
+        self.assertEqual(result, (0, "ok", ""))
+
+    def test_argument_vector_is_preserved_without_shell(self):
+        completed = type("Completed", (), {"returncode": 0, "stdout": "ok", "stderr": ""})()
+        command = ["lsblk", "--json", "/dev/mapper/root"]
+        with patch.object(grc_audit.subprocess, "run", return_value=completed) as mocked:
+            grc_audit.run(command)
+        self.assertEqual(mocked.call_args.args[0], command)
+        self.assertFalse(mocked.call_args.kwargs["shell"])
+
+
 class Windows11CISLevel1Tests(unittest.TestCase):
     def test_enterprise_edition_selects_enterprise_benchmark(self):
         with patch.object(grc_audit, "_powershell", return_value=(
