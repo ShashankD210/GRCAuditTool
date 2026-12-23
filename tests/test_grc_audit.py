@@ -85,7 +85,7 @@ class Windows11CISLevel1Tests(unittest.TestCase):
         self.assertEqual(metadata["profile"], "Level 1")
         self.assertEqual(metadata["recommendations_assessed"], 14)
         self.assertEqual(metadata["recommendations_automated"], 12)
-        self.assertEqual(metadata["recommendations_manual"], 9)
+        self.assertEqual(metadata["recommendations_manual"], 10)
 
     def test_professional_edition_selects_standalone_benchmark(self):
         with patch.object(grc_audit, "_powershell", return_value=(
@@ -534,7 +534,7 @@ class MacOSCISLevel1Tests(unittest.TestCase):
         self.assertEqual(metadata["version"], "2.0.0")
         self.assertEqual(metadata["profile"], "Level 1")
         self.assertFalse(metadata["compliance_claim"])
-        self.assertEqual(metadata["recommendations_assessed"], 36)
+        self.assertEqual(metadata["recommendations_assessed"], 39)
 
     def test_unsupported_macos_version_requires_manual_profile_selection(self):
         with patch.object(grc_audit, "run", return_value=(0, "13.6.4", "")):
@@ -550,11 +550,11 @@ class MacOSCISLevel1Tests(unittest.TestCase):
         self.assertIsNone(metadata)
         self.assertIn("Could not determine", detail)
 
-    def test_all_thirty_six_recommendations_have_level1_metadata(self):
+    def test_all_thirty_nine_recommendations_have_level1_metadata(self):
         self.assertEqual(
             [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS],
             ["2.2.1", "2.6.5", "2.2.2", "2.3.3.1", "2.3.3.4",
-             "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "2.3.3.2", "2.3.3.3", "2.3.3.6", "2.3.3.7", "2.3.3.10", "2.11.1", "2.11.2", "2.11.3", "2.11.4", "2.11.5", "2.12.1", "2.3.1.1", "2.3.1.2", "2.3.2.1", "2.3.2.2", "2.6.6", "2.10.3", "2.3.3.5", "2.3.4.2", "2.6.8", "2.4.1", "2.7.1", "2.8.1", "2.9.1", "2.10.2"],
+             "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "2.3.3.2", "2.3.3.3", "2.3.3.6", "2.3.3.7", "2.3.3.10", "2.11.1", "2.11.2", "2.11.3", "2.11.4", "2.11.5", "2.12.1", "2.3.1.1", "2.3.1.2", "2.3.2.1", "2.3.2.2", "2.6.6", "2.10.3", "2.3.3.5", "2.3.4.2", "2.6.8", "2.4.1", "2.7.1", "2.8.1", "2.9.1", "2.10.2", "2.13.1", "2.13.2", "2.13.3"],
         )
         for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS:
             self.assertEqual(check.benchmark["profile"], "Level 1")
@@ -622,7 +622,7 @@ class MacOSTahoeSoftwareUpdateTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         for recommendation_id in ("1.1", "1.2", "1.3", "1.4", "1.5", "1.6"):
             self.assertIn(recommendation_id, ids)
-        self.assertEqual(len(ids), 36)
+        self.assertEqual(len(ids), 39)
 
     def test_softwareupdate_no_pending_updates_passes(self):
         with patch.object(grc_audit, "run", return_value=(0, "No new software available.", "")):
@@ -880,7 +880,7 @@ class MacOSTahoePowerNapTests(unittest.TestCase):
     def test_power_nap_recommendation_is_registered(self):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         self.assertIn("2.10.2", ids)
-        self.assertEqual(len(ids), 36)
+        self.assertEqual(len(ids), 39)
 
     def test_power_nap_checks_intel_hardware_and_all_power_profiles(self):
         with patch.object(grc_audit, "run", side_effect=[
@@ -899,6 +899,33 @@ class MacOSTahoePowerNapTests(unittest.TestCase):
             self.assertEqual(grc_audit.macos_cis_power_nap_disabled()[0], grc_audit.MANUAL)
         with patch.object(grc_audit, "run", return_value=(1, "", "sysctl failed")):
             self.assertEqual(grc_audit.macos_cis_power_nap_disabled()[0], grc_audit.MANUAL)
+
+
+
+class MacOSTahoeGuestLoginTests(unittest.TestCase):
+    def test_guest_and_automatic_login_recommendations_are_registered(self):
+        ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
+        self.assertIn("2.13.1", ids)
+        self.assertIn("2.13.2", ids)
+        self.assertIn("2.13.3", ids)
+        self.assertEqual(len(ids), 39)
+
+    def test_guest_account_check_uses_existing_native_evidence(self):
+        with patch.object(grc_audit, "macos_guest_account", return_value=(grc_audit.PASS, "Guest disabled")):
+            self.assertEqual(grc_audit.macos_cis_guest_account_disabled()[0], grc_audit.PASS)
+        with patch.object(grc_audit, "macos_guest_account", return_value=(grc_audit.FAIL, "Guest enabled")):
+            self.assertEqual(grc_audit.macos_cis_guest_account_disabled()[0], grc_audit.FAIL)
+
+    def test_guest_smb_access_is_explicitly_manual(self):
+        self.assertEqual(grc_audit.macos_cis_guest_smb_access_manual()[0], grc_audit.MANUAL)
+
+    def test_automatic_login_configured_fails_absent_passes_and_unknown_manual(self):
+        with patch.object(grc_audit, "run", return_value=(0, "alice", "")):
+            self.assertEqual(grc_audit.macos_cis_automatic_login_disabled()[0], grc_audit.FAIL)
+        with patch.object(grc_audit, "run", return_value=(1, "", "The domain/default pair does not exist")):
+            self.assertEqual(grc_audit.macos_cis_automatic_login_disabled()[0], grc_audit.PASS)
+        with patch.object(grc_audit, "run", return_value=(1, "", "permission denied")):
+            self.assertEqual(grc_audit.macos_cis_automatic_login_disabled()[0], grc_audit.MANUAL)
 
 if __name__ == "__main__":
     unittest.main()

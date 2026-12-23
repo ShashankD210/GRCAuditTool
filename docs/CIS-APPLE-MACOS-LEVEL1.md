@@ -14,8 +14,8 @@ https://www.tenable.com/audits/CIS_Apple_macOS_26_Tahoe_v2.0.0_L1
 
 ## Implemented recommendations
 
-The current implementation represents thirty-six recommendations: twenty-seven automated
-checks and nine manual reviews. All automated checks are read-only.
+The current implementation represents thirty-nine recommendations: twenty-nine automated
+checks and ten manual reviews. All automated checks are read-only.
 
 | ID | Requirement | Evidence | Limitation |
 |---|---|---|---|
@@ -47,7 +47,10 @@ checks and nine manual reviews. All automated checks are read-only.
 | 2.3.2.2 | Ensure the Time Service Is Enabled | `launchctl print system/com.apple.timed` | If service cannot be queried and no explicit disabled state is found, MANUAL. |
 | 2.6.6 | Ensure FileVault Is Enabled and Cannot Be Disabled | `fdesetup status` plus effective `dontAllowFDEDisable` policy | FileVault must be on and effective policy must prevent disabling; missing policy is MANUAL. |
 
-| 2.10.2 | Ensure Power Nap Is Disabled for Intel Macs | Intel CPU identification plus `pmset -g custom` (`powernap` across profiles) | MANUAL on non-Intel hardware or missing power-profile evidence; any enabled Intel profile is FAIL. || 2.10.3 | Ensure Wake for Network Access Is Disabled | `pmset -g custom` (`womp` across reported power profiles) | Missing power-profile data is MANUAL; any enabled profile is FAIL. |
+| 2.10.2 | Ensure Power Nap Is Disabled for Intel Macs | Intel CPU identification plus `pmset -g custom` (`powernap` across profiles) | MANUAL on non-Intel hardware or missing power-profile evidence; any enabled Intel profile is FAIL. |
+| 2.13.1 | Ensure Guest Account Is Disabled | `defaults read /Library/Preferences/com.apple.loginwindow GuestEnabled` | Uses the existing native GuestEnabled evidence check. |
+| 2.13.2 | Ensure Guest Access to Shared Folders Is Disabled | Guest User shared-folder access setting | MANUAL: verify in Users & Groups; no configuration-changing command is used. |
+| 2.13.3 | Ensure Automatic Login Is Disabled | `defaults read /Library/Preferences/com.apple.loginwindow autoLoginUser` | Configured user is FAIL; missing key is PASS; other query failures are MANUAL. || 2.10.3 | Ensure Wake for Network Access Is Disabled | `pmset -g custom` (`womp` across reported power profiles) | Missing power-profile data is MANUAL; any enabled profile is FAIL. |
 | 2.3.3.5 | Ensure Remote Management Is Disabled | Apple Remote Desktop / Remote Management Sharing state | MANUAL: verify in System Settings; do not infer from Screen Sharing. |
 | 2.3.4.2 | Ensure Time Machine Backup Volumes Are Encrypted When Enabled | Configured Time Machine destinations and each destination volume | MANUAL: inventory destinations; if Time Machine is disabled, record applicability evidence. |
 | 2.6.8 | Ensure Administrator Password Is Required for System-Wide Preferences | Authorization database rights for `system.preferences` | MANUAL: review effective authorization database; admin-group membership alone is insufficient. |
