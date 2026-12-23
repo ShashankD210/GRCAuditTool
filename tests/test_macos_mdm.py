@@ -34,7 +34,7 @@ class MacOSMDMEnrollmentEvidenceTests(unittest.TestCase):
 
     def test_enrollment_check_is_registered_as_context_only(self):
         check = next(item for item in grc_audit.MACOS_CHECKS if item.control_id == "MDM-01")
-        self.assertIsNone(check.benchmark)
+        self.assertEqual(check.benchmark, {})
         with patch.object(grc_audit, "run", return_value=(0, "MDM enrollment: Yes", "")):
             self.assertEqual(check.run()["status"], grc_audit.INFO)
 
