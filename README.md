@@ -93,7 +93,7 @@ Run the unit tests with:
 python -m unittest discover -s tests -v
 ```
 
-GitHub Actions runs the test suite on Linux, Windows, and macOS with Python 3.9 and
+GitHub Actions runs the test suite on Linux, Windows, and macOS with Python 3.10 and
 3.13, and builds a platform-specific executable for each operating system. Build
 artifacts are available from the corresponding workflow run for 14 days.
 
