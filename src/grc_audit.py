@@ -764,14 +764,31 @@ def macos_cis_benchmark_metadata():
         return MANUAL, None, "Could not determine the macOS product version with sw_vers."
     product_version = out.strip()
     major = product_version.split(".", 1)[0]
-    # The first implementation is deliberately pinned to the current,
-    # independently verified Tahoe audit profile. Other releases remain MANUAL
-    # until their recommendation procedures are separately reviewed.
+    # Golden Gate has its own published benchmark, but its recommendation
+    # procedures have not yet been implemented in this tool. Select the profile
+    # explicitly and keep its assessment at zero rather than reusing Tahoe checks.
+    if major == "27":
+        return PASS, {
+            "assessment": "not_implemented",
+            "authority": "CIS",
+            "benchmark": "CIS Apple macOS 27 Golden Gate Benchmark",
+            "benchmark_family": "Apple macOS",
+            "version": "1.0.0",
+            "operating_system_version": product_version,
+            "profile": "Level 1",
+            "recommendations_total": 92,
+            "recommendations_assessed": 0,
+            "recommendations_automated": 0,
+            "recommendations_manual": 0,
+            "compliance_claim": False,
+            "reference": "https://www.cisecurity.org/benchmark/apple_os",
+        }, "CIS macOS 27 Golden Gate v1.0.0 Level 1 is selected, but no recommendation checks are implemented; assessment coverage is zero."
+    # Tahoe remains a separate, independently reviewed profile.
     if major != "26":
         return MANUAL, None, (
-            f"Detected macOS {product_version}; this implementation currently "
-            "supports only CIS Apple macOS 26 Tahoe Benchmark v2.0.0 Level 1. "
-            "Select and verify the matching benchmark manually."
+            f"Detected macOS {product_version}; this implementation supports "
+            "CIS Apple macOS 26 Tahoe v2.0.0 or identifies macOS 27 Golden Gate "
+            "v1.0.0 as an unimplemented profile. Other releases require manual selection."
         )
     selected = ("Apple macOS 26 Tahoe", "2.0.0")
     benchmark_name, benchmark_version = selected
@@ -1744,7 +1761,21 @@ def build_results():
         profile_status, profile, profile_detail = macos_cis_benchmark_metadata()
         if profile_status == PASS and profile:
             cis_benchmark_metadata = profile
-            checks.extend(MACOS_CIS_LEVEL1_CHECKS)
+            if profile.get("assessment") == "not_implemented":
+                checks.append(Check(
+                    "CIS-MACOS-27-PROFILE",
+                    "CIS Apple macOS 27 Golden Gate Level 1 profile selected; checks not yet implemented",
+                    "CIS Apple macOS Benchmark — Level 1",
+                    lambda: (MANUAL, profile_detail),
+                    benchmark={
+                        "authority": "CIS",
+                        "benchmark_family": "Apple macOS",
+                        "profile": "Level 1",
+                        "recommendations_assessed": 0,
+                    },
+                ))
+            else:
+                checks.extend(MACOS_CIS_LEVEL1_CHECKS)
         else:
             cis_benchmark_metadata = {
                 "assessment": "manual",
