@@ -52,6 +52,12 @@ and download the platform-specific artifact. CI artifacts are retained for 14 da
 
 Windows 11 and Windows Server 2022 have separate benchmark mappings. The Windows Server 2022 assessment selects the Level 1 Member Server or Domain Controller profile based on the detected domain role; standalone servers are not assessed against the domain-joined benchmark. Current implemented coverage and limitations are documented in [CIS Windows Server 2022 Level 1](docs/CIS-WINDOWS-SERVER-2022-LEVEL1.md). This is partial recommendation coverage, not a CIS compliance claim.
 
+## CIS Apple macOS Level 1 (partial implementation)
+
+The macOS assessor currently targets CIS Apple macOS 26 Tahoe Benchmark v2.0.0 Level 1 and evaluates recommendations 2.2.1 (firewall) and 2.6.5 (Gatekeeper) only. Other macOS releases and all remaining Level 1 recommendations require manual assessment.
+See [CIS Apple macOS Level 1](docs/CIS-APPLE-MACOS-LEVEL1.md) for exact scope
+and limitations. This is not a CIS compliance claim.
+
 ## Building the executable yourself
 
 PyInstaller cannot cross-compile — **you must build on the target OS**. Three

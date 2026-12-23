@@ -55,3 +55,12 @@ Until this data exists, the tool must not label itself CIS Benchmark compliant o
 
 The Windows 11-specific recommendation assessment is documented in [CIS-WINDOWS11-LEVEL1.md](CIS-WINDOWS11-LEVEL1.md). The tool detects the Windows edition, selects CIS Windows 11 Enterprise v5.1.1 or Stand-alone v5.0.1 where supported, and evaluates recommendations 1.1.1–1.1.7 (password policy). Other Level 1 recommendations remain unassessed. This partial evidence is not a CIS compliance determination and is excluded from the separate heuristic technical score.
 
+
+
+## Apple macOS CIS Benchmark Level 1 (partial implementation)
+
+The macOS benchmark selection and two currently assessed recommendations are
+documented in [CIS-APPLE-MACOS-LEVEL1.md](CIS-APPLE-MACOS-LEVEL1.md).
+Only firewall recommendation 2.2.1 and Gatekeeper recommendation 2.6.5 are
+currently evaluated. The pre-existing FileVault, update, SIP, guest-account,
+and screen-lock indicators are not silently promoted to benchmark findings.
