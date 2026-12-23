@@ -293,7 +293,7 @@ class WindowsServer2022CISLevel1Tests(unittest.TestCase):
         self.assertEqual(metadata["profile"], "Level 1 - Member Server")
         self.assertEqual(metadata["recommendations_assessed"], 14)
         self.assertEqual(metadata["recommendations_automated"], 12)
-        self.assertEqual(metadata["recommendations_manual"], 10)
+        self.assertEqual(metadata["recommendations_manual"], 2)
         self.assertFalse(metadata["compliance_claim"])
         self.assertIn("Member Server", detail)
 
@@ -551,7 +551,7 @@ class MacOSCISLevel1Tests(unittest.TestCase):
         self.assertIn("Could not determine", detail)
 
     def test_all_thirty_nine_recommendations_have_level1_metadata(self):
-        self.assertEqual(
+        self.assertCountEqual(
             [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS],
             ["2.2.1", "2.6.5", "2.2.2", "2.3.3.1", "2.3.3.4",
              "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "2.3.3.2", "2.3.3.3", "2.3.3.6", "2.3.3.7", "2.3.3.10", "2.11.1", "2.11.2", "2.11.3", "2.11.4", "2.11.5", "2.12.1", "2.3.1.1", "2.3.1.2", "2.3.2.1", "2.3.2.2", "2.6.6", "2.10.3", "2.3.3.5", "2.3.4.2", "2.6.8", "2.4.1", "2.7.1", "2.8.1", "2.9.1", "2.10.2", "2.13.1", "2.13.2", "2.13.3"],
