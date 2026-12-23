@@ -14,7 +14,7 @@ https://www.tenable.com/audits/CIS_Apple_macOS_26_Tahoe_v2.0.0_L1
 
 ## Implemented recommendations
 
-The current implementation represents twenty-two recommendations: twenty automated
+The current implementation represents twenty-eight recommendations: twenty-six automated
 checks and two manual reviews. All automated checks are read-only.
 
 | ID | Requirement | Evidence | Limitation |
@@ -41,6 +41,12 @@ checks and two manual reviews. All automated checks are read-only.
 | 2.11.4 | Ensure Login Window Displays as Name and Password | `SHOWFULLNAME` system preference | Missing/unreadable preference is MANUAL. |
 | 2.11.5 | Ensure Show Password Hints Is Disabled | `RetriesUntilHint` system preference | Value must be zero; missing/unreadable value is MANUAL. |
 | 2.12.1 | Ensure Users' Accounts Do Not Have a Password Hint | `dscl . -list /Users hint` | Query failure is MANUAL; returned user hint attributes are FAIL. |
+| 2.3.1.1 | Ensure AirDrop Is Disabled When Not Actively Transferring Files | `allowAirDrop` effective application-access policy | Missing/unreadable managed preference is MANUAL. |
+| 2.3.1.2 | Ensure AirPlay Receiver Is Disabled | `allowAirPlayIncomingRequests` effective application-access policy | Missing/unreadable managed preference is MANUAL. |
+| 2.3.2.1 | Ensure Set Time and Date Automatically Is Enabled | `systemsetup -getusingnetworktime` | Query failures (including permission restrictions) are MANUAL. |
+| 2.3.2.2 | Ensure the Time Service Is Enabled | `launchctl print system/com.apple.timed` | If service cannot be queried and no explicit disabled state is found, MANUAL. |
+| 2.6.6 | Ensure FileVault Is Enabled and Cannot Be Disabled | `fdesetup status` plus effective `dontAllowFDEDisable` policy | FileVault must be on and effective policy must prevent disabling; missing policy is MANUAL. |
+| 2.10.3 | Ensure Wake for Network Access Is Disabled | `pmset -g custom` (`womp` across reported power profiles) | Missing power-profile data is MANUAL; any enabled profile is FAIL. |
 
 The exact recommendation IDs and procedures are based on the current Tahoe
 v2.0.0 audit index and item pages:
@@ -48,8 +54,7 @@ https://www.tenable.com/audits/CIS_Apple_macOS_26_Tahoe_v2.0.0_L1
 
 ## Explicitly not assessed
 
-The remaining Level 1 recommendations are not assessed. These include AirDrop,
-AirPlay Receiver, time synchronization, Remote Management,
+The remaining Level 1 recommendations are not assessed. These include Remote Management, Time Machine encryption, AirDrop/ AirPlay Receiver only if not effectively managed, Remote Management,
 Time Machine encryption, audit configuration and retention, other access-control recommendations,
 privacy, Apple Intelligence settings, and FileVault's additional
 "cannot be disabled" requirement.
