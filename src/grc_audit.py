@@ -1354,6 +1354,34 @@ def macos_screen_lock():
     return MANUAL, "Could not determine screen-lock password requirement for the current user."
 
 
+def macos_mdm_enrollment_status():
+    """Report MDM enrollment as context only; never treat it as policy evidence."""
+    rc, out, _ = run([
+        "/usr/bin/profiles", "status", "-type", "enrollment"
+    ])
+    if rc != 0 or not out.strip():
+        return MANUAL, "Could not query macOS MDM enrollment status; individual policy effectiveness is not established."
+    enrollment = next(
+        (line.split(":", 1)[1].strip().lower()
+         for line in out.splitlines()
+         if line.strip().lower().startswith("mdm enrollment:")),
+        None,
+    )
+    if enrollment in ("yes", "true"):
+        return INFO, (
+            "macOS reports MDM enrollment. This confirms enrollment status only; "
+            "it does not prove that any specific configuration profile or DDM declaration is assigned, installed, or effective."
+        )
+    if enrollment in ("no", "false"):
+        return INFO, (
+            "macOS reports no MDM enrollment. This is contextual inventory only and does not assess local preferences or other management mechanisms."
+        )
+    return MANUAL, (
+        "The profiles command did not return a recognized MDM enrollment state; "
+        "do not infer effective configuration from missing or ambiguous enrollment evidence."
+    )
+
+
 MACOS_CHECKS = [
     Check("NET-01", "Application Firewall enabled", "Network Security", macos_firewall),
     Check("ENC-01", "FileVault disk encryption enabled", "Encryption", macos_filevault),
@@ -1362,6 +1390,7 @@ MACOS_CHECKS = [
     Check("PATCH-01", "No pending macOS software updates", "Patch Management", macos_software_update),
     Check("ACC-05", "Guest account disabled", "Access Control", macos_guest_account),
     Check("ACC-04", "Screen-lock password required", "Access Control", macos_screen_lock),
+    Check("MDM-01", "MDM enrollment status (context only)", "System Information", macos_mdm_enrollment_status),
 ]
 
 MACOS_CIS_LEVEL1_CHECKS = [
