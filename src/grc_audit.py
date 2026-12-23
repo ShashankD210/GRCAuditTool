@@ -783,12 +783,12 @@ def macos_cis_benchmark_metadata():
         "version": benchmark_version,
         "operating_system_version": product_version,
         "profile": "Level 1",
-        "recommendations_assessed": 5,
-        "recommendations_automated": 5,
-        "recommendations_manual": 0,
+        "recommendations_assessed": 11,
+        "recommendations_automated": 10,
+        "recommendations_manual": 1,
         "compliance_claim": False,
         "reference": "https://www.cisecurity.org/benchmark/apple_os",
-    }, "Five Level 1 recommendations are currently assessed; remaining recommendations are not assessed."
+    }, "Eleven Level 1 recommendations are represented: ten automated and one manual; remaining recommendations are not assessed."
 
 
 def _macos_cis_level1_check(recommendation_id, title, func, evidence_source):
@@ -841,6 +841,72 @@ def macos_sip():
             return PASS, "System Integrity Protection (SIP) is enabled."
         return FAIL, "System Integrity Protection (SIP) is disabled."
     return MANUAL, "Could not query System Integrity Protection status."
+
+
+def _macos_preference_bool(domain_path, key):
+    """Read a system-wide macOS preference without changing its value."""
+    rc, out, _ = run(["/usr/bin/defaults", "read", domain_path, key])
+    if rc != 0:
+        return MANUAL, f"Could not read {key} from {domain_path}; managed or DDM policy may require manual review."
+    value = out.strip().lower()
+    if value in ("1", "true", "yes"):
+        return PASS, f"{key} is enabled in {domain_path}."
+    if value in ("0", "false", "no"):
+        return FAIL, f"{key} is disabled in {domain_path}."
+    return MANUAL, f"{key} in {domain_path} returned an unrecognized value."
+
+
+def macos_cis_software_updates_installed():
+    """CIS 1.1: report whether Apple currently offers pending software updates."""
+    rc, out, err = run(["/usr/sbin/softwareupdate", "-l"], timeout=45)
+    evidence = (out + "\n" + err).lower()
+    if rc != 0:
+        return MANUAL, "Could not query Apple's Software Update service; check network access and permissions."
+    if "no new software available" in evidence or "no updates are available" in evidence:
+        return PASS, "No Apple-provided software updates are currently pending."
+    if "software update found the following new or updated software" in evidence or "label:" in evidence:
+        return FAIL, "Apple-provided software updates are available and should be installed under the organization's patch policy."
+    return MANUAL, "Software Update returned output that could not be safely classified."
+
+
+def macos_cis_automatic_download_enabled():
+    return _macos_preference_bool(
+        "/Library/Preferences/com.apple.SoftwareUpdate", "AutomaticDownload"
+    )
+
+
+def macos_cis_macos_updates_enabled():
+    return _macos_preference_bool(
+        "/Library/Preferences/com.apple.SoftwareUpdate", "AutomaticallyInstallMacOSUpdates"
+    )
+
+
+def macos_cis_app_updates_enabled():
+    return _macos_preference_bool(
+        "/Library/Preferences/com.apple.commerce", "AutoUpdate"
+    )
+
+
+def macos_cis_security_responses_enabled():
+    first_status, first_detail = _macos_preference_bool(
+        "/Library/Preferences/com.apple.SoftwareUpdate", "ConfigDataInstall"
+    )
+    second_status, second_detail = _macos_preference_bool(
+        "/Library/Preferences/com.apple.SoftwareUpdate", "CriticalUpdateInstall"
+    )
+    if FAIL in (first_status, second_status):
+        return FAIL, f"Security response preferences must both be enabled. {first_detail} {second_detail}"
+    if first_status == PASS and second_status == PASS:
+        return PASS, "ConfigDataInstall and CriticalUpdateInstall are both enabled."
+    return MANUAL, f"Could not verify both security response preferences. {first_detail} {second_detail}"
+
+
+def macos_cis_update_deferment_manual():
+    return MANUAL, (
+        "Verify the effective MDM/DDM enforcedSoftwareUpdateDelay setting manually. "
+        "The value must not exceed 30 days; this check does not infer policy absence "
+        "from a missing preference key."
+    )
 
 
 def macos_software_update():
@@ -947,6 +1013,42 @@ MACOS_CIS_LEVEL1_CHECKS = [
         "Ensure Remote Login Is Disabled",
         macos_remote_login_disabled,
         "/usr/sbin/systemsetup -getremotelogin",
+    ),
+    _macos_cis_level1_check(
+        "1.1",
+        "Ensure Apple-provided Software Updates Are Installed",
+        macos_cis_software_updates_installed,
+        "/usr/sbin/softwareupdate -l",
+    ),
+    _macos_cis_level1_check(
+        "1.2",
+        "Ensure Download New Updates When Available Is Enabled",
+        macos_cis_automatic_download_enabled,
+        "defaults read /Library/Preferences/com.apple.SoftwareUpdate AutomaticDownload",
+    ),
+    _macos_cis_level1_check(
+        "1.3",
+        "Ensure Install of macOS Updates Is Enabled",
+        macos_cis_macos_updates_enabled,
+        "defaults read /Library/Preferences/com.apple.SoftwareUpdate AutomaticallyInstallMacOSUpdates",
+    ),
+    _macos_cis_level1_check(
+        "1.4",
+        "Ensure Install Application Updates from the App Store Is Enabled",
+        macos_cis_app_updates_enabled,
+        "defaults read /Library/Preferences/com.apple.commerce AutoUpdate",
+    ),
+    _macos_cis_level1_check(
+        "1.5",
+        "Ensure Install Security Responses and System Files Is Enabled",
+        macos_cis_security_responses_enabled,
+        "defaults read ConfigDataInstall and CriticalUpdateInstall",
+    ),
+    _macos_cis_level1_check(
+        "1.6",
+        "Ensure Software Update Deferment Is 30 Days Or Less",
+        macos_cis_update_deferment_manual,
+        "Manual review of effective MDM/DDM enforcedSoftwareUpdateDelay",
     ),
 ]
 
