@@ -783,12 +783,12 @@ def macos_cis_benchmark_metadata():
         "version": benchmark_version,
         "operating_system_version": product_version,
         "profile": "Level 1",
-        "recommendations_assessed": 18,
-        "recommendations_automated": 17,
-        "recommendations_manual": 1,
+        "recommendations_assessed": 22,
+        "recommendations_automated": 20,
+        "recommendations_manual": 2,
         "compliance_claim": False,
         "reference": "https://www.cisecurity.org/benchmark/apple_os",
-    }, "Eighteen Level 1 recommendations are represented: seventeen automated and one manual; remaining recommendations are not assessed."
+    }, "Twenty-two Level 1 recommendations are represented: twenty automated and two manual; remaining recommendations are not assessed."
 
 
 def _macos_cis_level1_check(recommendation_id, title, func, evidence_source):
@@ -955,6 +955,53 @@ def macos_cis_internet_sharing_disabled():
     if "enabled=1" in normalized or "enabled=true" in normalized:
         return FAIL, "Internet Sharing NAT is enabled."
     return MANUAL, "Internet Sharing NAT output did not contain a recognizable Enabled value."
+
+
+def macos_cis_login_banner_manual():
+    rc, out, _ = run([
+        "/usr/bin/defaults", "read",
+        "/Library/Preferences/com.apple.loginwindow", "LoginwindowText"
+    ])
+    if rc != 0 or not out.strip():
+        return MANUAL, (
+            "Verify that a custom login-window warning message is configured "
+            "and matches the organization's approved banner text; effective MDM policy may not be visible here."
+        )
+    return MANUAL, (
+        "A login-window message is present, but its exact content must be compared "
+        "with the organization's approved legal/security banner text."
+    )
+
+
+def macos_cis_login_window_fullname():
+    return _macos_preference_bool(
+        "/Library/Preferences/com.apple.loginwindow", "SHOWFULLNAME"
+    )
+
+
+def macos_cis_password_hints_disabled():
+    rc, out, _ = run([
+        "/usr/bin/defaults", "read",
+        "/Library/Preferences/com.apple.loginwindow", "RetriesUntilHint"
+    ])
+    if rc != 0:
+        return MANUAL, "Could not read the effective RetriesUntilHint login-window preference."
+    try:
+        retries = int(out.strip())
+    except (TypeError, ValueError):
+        return MANUAL, "RetriesUntilHint returned an unrecognized value."
+    if retries == 0:
+        return PASS, "Password hints are disabled (RetriesUntilHint is zero)."
+    return FAIL, f"Password hints are not disabled (RetriesUntilHint is {retries})."
+
+
+def macos_cis_user_password_hints_absent():
+    rc, out, _ = run(["/usr/bin/dscl", ".", "-list", "/Users", "hint"])
+    if rc != 0:
+        return MANUAL, "Could not enumerate local user password-hint attributes with dscl."
+    if not out.strip():
+        return PASS, "No local user password-hint attributes were returned."
+    return FAIL, "One or more local user accounts have password-hint attributes; review the returned account list."
 
 
 def macos_cis_screen_saver_interval():
@@ -1201,6 +1248,30 @@ MACOS_CIS_LEVEL1_CHECKS = [
         "Ensure Password Is Required Within 5 Seconds After Screen Saver or Display Off",
         macos_cis_screen_lock_password_delay,
         "defaults -currentHost read askForPassword and askForPasswordDelay",
+    ),
+    _macos_cis_level1_check(
+        "2.11.3",
+        "Ensure Custom Login Screen Message Matches Organization Policy",
+        macos_cis_login_banner_manual,
+        "Manual review of LoginwindowText against the approved organizational banner",
+    ),
+    _macos_cis_level1_check(
+        "2.11.4",
+        "Ensure Login Window Displays Name and Password",
+        macos_cis_login_window_fullname,
+        "defaults read /Library/Preferences/com.apple.loginwindow SHOWFULLNAME",
+    ),
+    _macos_cis_level1_check(
+        "2.11.5",
+        "Ensure Show Password Hints Is Disabled",
+        macos_cis_password_hints_disabled,
+        "defaults read /Library/Preferences/com.apple.loginwindow RetriesUntilHint",
+    ),
+    _macos_cis_level1_check(
+        "2.12.1",
+        "Ensure Users' Accounts Do Not Have a Password Hint",
+        macos_cis_user_password_hints_absent,
+        "dscl . -list /Users hint (read-only)",
     ),
 ]
 
