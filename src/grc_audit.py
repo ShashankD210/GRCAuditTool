@@ -493,7 +493,7 @@ def windows_cis_benchmark_metadata():
         "build": build,
         "recommendations_assessed": 14,
         "recommendations_automated": 12,
-        "recommendations_manual": 10,
+        "recommendations_manual": 18,
         "assessment_scope": "Twelve automated account-policy recommendations and two manual account-policy recommendations are assessed; other Level 1 recommendations are not assessed.",
         "compliance_claim": False,
     }
@@ -783,12 +783,12 @@ def macos_cis_benchmark_metadata():
         "version": benchmark_version,
         "operating_system_version": product_version,
         "profile": "Level 1",
-        "recommendations_assessed": 39,
+        "recommendations_assessed": 47,
         "recommendations_automated": 29,
         "recommendations_manual": 10,
         "compliance_claim": False,
         "reference": "https://www.cisecurity.org/benchmark/apple_os",
-    }, "Thirty-nine Level 1 recommendations are represented: twenty-nine automated and ten manual; remaining recommendations are not assessed."
+    }, "Forty-seven Level 1 recommendations are represented: twenty-nine automated and eighteen manual; remaining recommendations are not assessed."
 
 
 def _macos_cis_level1_check(recommendation_id, title, func, evidence_source):
@@ -1002,6 +1002,38 @@ def macos_cis_power_nap_disabled():
     if any(value != "0" for value in values):
         return FAIL, f"Power Nap is enabled for one or more power profiles (powernap={values})."
     return PASS, "Power Nap is disabled in all reported power profiles."
+
+
+def macos_cis_external_intelligence_extensions_manual():
+    return MANUAL, "Review effective MDM restrictions for External Intelligence Extensions; verify the current OS-specific payload and organization policy."
+
+
+def macos_cis_writing_tools_manual():
+    return MANUAL, "Review effective Writing Tools availability restrictions in the current macOS release and managed configuration profile."
+
+
+def macos_cis_mail_summarization_manual():
+    return MANUAL, "Review Mail summarization availability against the organization's approved Apple Intelligence policy."
+
+
+def macos_cis_notes_summarization_manual():
+    return MANUAL, "Review Notes summarization availability against the organization's approved Apple Intelligence policy."
+
+
+def macos_cis_safari_reader_summarization_manual():
+    return MANUAL, "Review Safari Reader summarization availability against the organization's approved Apple Intelligence policy."
+
+
+def macos_cis_mail_smart_replies_manual():
+    return MANUAL, "Review Mail Smart Replies availability against the organization's approved Apple Intelligence policy."
+
+
+def macos_cis_siri_disabled_manual():
+    return MANUAL, "Verify Siri is disabled through effective user and MDM settings; do not infer from a missing local preference."
+
+
+def macos_cis_siri_listening_disabled_manual():
+    return MANUAL, "Verify Listen for Siri / voice activation is disabled through effective user and MDM settings."
 
 
 def macos_cis_menu_bar_control_center_manual():
@@ -1542,6 +1574,54 @@ MACOS_CIS_LEVEL1_CHECKS = [
         "Ensure Help Apple Improve Search Is Disabled",
         macos_cis_help_apple_search_manual,
         "Manual review of effective Help Apple Improve Search privacy setting",
+    ),
+    _macos_cis_level1_check(
+        "2.5.1.2",
+        "Ensure External Intelligence Extensions Are Disabled",
+        macos_cis_external_intelligence_extensions_manual,
+        "Manual review of effective Apple Intelligence / MDM restrictions",
+    ),
+    _macos_cis_level1_check(
+        "2.5.1.3",
+        "Ensure Writing Tools Are Disabled",
+        macos_cis_writing_tools_manual,
+        "Manual review of effective Apple Intelligence / MDM restrictions",
+    ),
+    _macos_cis_level1_check(
+        "2.5.1.4",
+        "Ensure Mail Summarization Is Disabled",
+        macos_cis_mail_summarization_manual,
+        "Manual review of effective Apple Intelligence / MDM restrictions",
+    ),
+    _macos_cis_level1_check(
+        "2.5.1.5",
+        "Ensure Notes Summarization Is Disabled",
+        macos_cis_notes_summarization_manual,
+        "Manual review of effective Apple Intelligence / MDM restrictions",
+    ),
+    _macos_cis_level1_check(
+        "2.5.1.6",
+        "Ensure Safari Reader Summarization Is Disabled",
+        macos_cis_safari_reader_summarization_manual,
+        "Manual review of effective Apple Intelligence / MDM restrictions",
+    ),
+    _macos_cis_level1_check(
+        "2.5.1.7",
+        "Ensure Mail Smart Replies Are Disabled",
+        macos_cis_mail_smart_replies_manual,
+        "Manual review of effective Apple Intelligence / MDM restrictions",
+    ),
+    _macos_cis_level1_check(
+        "2.5.2.1",
+        "Ensure Siri Is Disabled",
+        macos_cis_siri_disabled_manual,
+        "Manual review of effective Siri user and MDM settings",
+    ),
+    _macos_cis_level1_check(
+        "2.5.2.2",
+        "Ensure Listen for Siri Is Disabled",
+        macos_cis_siri_listening_disabled_manual,
+        "Manual review of effective Siri listening / voice activation settings",
     ),
 ]
 

@@ -14,8 +14,8 @@ https://www.tenable.com/audits/CIS_Apple_macOS_26_Tahoe_v2.0.0_L1
 
 ## Implemented recommendations
 
-The current implementation represents thirty-nine recommendations: twenty-nine automated
-checks and ten manual reviews. All automated checks are read-only.
+The current implementation represents forty-seven recommendations: twenty-nine automated
+checks and eighteen manual reviews. All automated checks are read-only.
 
 | ID | Requirement | Evidence | Limitation |
 |---|---|---|---|
@@ -58,6 +58,14 @@ checks and ten manual reviews. All automated checks are read-only.
 | 2.7.1 | Ensure Screen Saver Hot Corners Are Secure for the Current User | Four current-user hot-corner assignments | MANUAL: review each action against the organization's approved policy. |
 | 2.8.1 | Audit Universal Control Settings | Universal Control and cross-device sharing settings | MANUAL: compare device discovery and sharing with organizational policy. |
 | 2.9.1 | Ensure Help Apple Improve Search Is Disabled | Effective privacy/search setting | MANUAL: missing preferences are not treated as disabled. |
+| 2.5.1.2 | Ensure External Intelligence Extensions Are Disabled | Effective Apple Intelligence / MDM restrictions | MANUAL: verify the current OS-specific managed payload and organization policy. |
+| 2.5.1.3 | Ensure Writing Tools Are Disabled | Effective Apple Intelligence / MDM restrictions | MANUAL: verify the current OS-specific managed payload and organization policy. |
+| 2.5.1.4 | Ensure Mail Summarization Is Disabled | Effective Apple Intelligence / MDM restrictions | MANUAL: verify the current OS-specific managed payload and organization policy. |
+| 2.5.1.5 | Ensure Notes Summarization Is Disabled | Effective Apple Intelligence / MDM restrictions | MANUAL: verify the current OS-specific managed payload and organization policy. |
+| 2.5.1.6 | Ensure Safari Reader Summarization Is Disabled | Effective Apple Intelligence / MDM restrictions | MANUAL: verify the current OS-specific managed payload and organization policy. |
+| 2.5.1.7 | Ensure Mail Smart Replies Are Disabled | Effective Apple Intelligence / MDM restrictions | MANUAL: verify the current OS-specific managed payload and organization policy. |
+| 2.5.2.1 | Ensure Siri Is Disabled | Effective user and MDM settings | MANUAL: missing local preference is not treated as disabled. |
+| 2.5.2.2 | Ensure Listen for Siri Is Disabled | Effective user and MDM settings | MANUAL: verify voice activation settings and policy. |
 
 The exact recommendation IDs and procedures are based on the current Tahoe
 v2.0.0 audit index and item pages:
@@ -65,7 +73,7 @@ https://www.tenable.com/audits/CIS_Apple_macOS_26_Tahoe_v2.0.0_L1
 
 ## Explicitly not assessed
 
-The remaining Level 1 recommendations are not assessed. These include AirDrop/Apple Intelligence and analytics privacy controls beyond the two newly assessed sharing controls, Siri-related controls, Power Nap, and additional account/system integrity controls.
+The remaining Level 1 recommendations are not assessed. These include AirDrop/analytics privacy controls beyond the currently represented controls, Power Nap, and additional account/system integrity controls.
 
 Recommendation 2.6.6 now combines the FileVault encryption status with the
 effective `dontAllowFDEDisable` policy. It returns PASS only when both are
