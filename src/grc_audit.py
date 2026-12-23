@@ -203,7 +203,7 @@ def linux_auditd():
         rc, out, _ = run("auditctl -s")
         if rc != 0:
             return MANUAL, "Could not query Linux Audit status; permissions or audit subsystem state may prevent verification."
-        normalized = out.replace("\\n", " ")
+        normalized = out.replace("\n", " ")
         if "enabled 1" in normalized:
             return PASS, "Linux Audit Framework reports enabled. Rule coverage, forwarding, monitoring, and retention are not verified."
         if "enabled 0" in normalized:
