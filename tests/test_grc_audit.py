@@ -535,6 +535,11 @@ class MacOSCISLevel1Tests(unittest.TestCase):
         self.assertEqual(metadata["profile"], "Level 1")
         self.assertFalse(metadata["compliance_claim"])
         self.assertEqual(metadata["recommendations_assessed"], 53)
+        manual = sum(1 for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS if check.func.__name__.endswith("_manual"))
+        automated = len(grc_audit.MACOS_CIS_LEVEL1_CHECKS) - manual
+        self.assertEqual(metadata["recommendations_automated"], automated)
+        self.assertEqual(metadata["recommendations_manual"], manual)
+        self.assertEqual(metadata["recommendations_assessed"], automated + manual)
 
     def test_unsupported_macos_version_requires_manual_profile_selection(self):
         with patch.object(grc_audit, "run", return_value=(0, "13.6.4", "")):
