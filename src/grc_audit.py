@@ -28,7 +28,7 @@ import socket
 import subprocess
 import sys
 
-VERSION = "1.0.1"
+VERSION = "1.1.0"
 
 # --------------------------------------------------------------------------
 # Helpers
@@ -61,6 +61,21 @@ def is_admin():
 
 
 PASS, WARN, FAIL, INFO, MANUAL = "PASS", "WARN", "FAIL", "INFO", "MANUAL"
+# Indicative crosswalks only; these are not certification or complete benchmark mappings.
+CONTROL_MAPPINGS = {
+    "NET-01": {"cis_controls_v8_1": ["4.4", "4.5"], "nist_csf_2_0": ["PR.IR-01"], "rationale": "Firewall mapping is conditional: CIS 4.4 applies to servers and 4.5 to end-user devices; select the applicable asset class."},
+    "ENC-01": {"cis_controls_v8_1": ["3.6"], "nist_csf_2_0": ["PR.DS-01"], "rationale": "Encryption at rest supports protection of stored data."},
+    "LOG-01": {"cis_controls_v8_1": ["8.2"], "nist_csf_2_0": ["DE.CM-01"], "rationale": "Audit logging supports security-event monitoring."},
+    "PATCH-01": {"cis_controls_v8_1": ["7.3"], "nist_csf_2_0": ["PR.PS-02"], "rationale": "Operating-system update status supports software maintenance."},
+    "ACC-06": {"cis_controls_v8_1": [], "nist_csf_2_0": ["PR.AA-05"], "rationale": "Restricting remote privileged login supports access-permission management."},
+    "ACC-07": {"cis_controls_v8_1": [], "nist_csf_2_0": ["PR.AA-01"], "rationale": "Password aging configuration is a limited credential-policy indicator."},
+    "ACC-03": {"cis_controls_v8_1": ["5.1", "6.8"], "nist_csf_2_0": ["PR.AA-05"], "rationale": "Privileged-account inventory and review support access governance."},
+    "ACC-04": {"cis_controls_v8_1": ["4.3"], "nist_csf_2_0": ["PR.AA-05"], "rationale": "Automatic session locking reduces unattended-session exposure."},
+    "ACC-05": {"cis_controls_v8_1": ["4.7"], "nist_csf_2_0": ["PR.AA-01"], "rationale": "Guest-account state is an indicator for management of default accounts."},
+    "EPP-01": {"cis_controls_v8_1": ["10.1"], "nist_csf_2_0": ["PR.PS-01"], "rationale": "Endpoint malware protection supports platform protection."},
+    "EPP-02": {"cis_controls_v8_1": ["10.5"], "nist_csf_2_0": ["PR.PS-01"], "rationale": "Gatekeeper and SIP are examples of anti-exploitation/platform integrity features."},
+    "NET-02": {"cis_controls_v8_1": [], "nist_csf_2_0": ["PR.IR-01"], "rationale": "Loopback reachability is a narrow service-exposure indicator and does not establish that a service is unnecessary."},
+}
 
 
 class Check:
@@ -81,6 +96,7 @@ class Check:
             "category": self.category,
             "status": status,
             "detail": detail,
+            "mappings": CONTROL_MAPPINGS.get(self.control_id, {}),
         }
 
 
@@ -250,8 +266,8 @@ LINUX_CHECKS = [
     Check("ENC-01", "Disk encryption (LUKS) in use", "Encryption", linux_disk_encryption),
     Check("LOG-01", "Audit logging (auditd) enabled", "Logging & Auditing", linux_auditd),
     Check("PATCH-01", "OS package updates are current", "Patch Management", linux_updates_pending),
-    Check("ACC-01", "SSH root login restricted", "Access Control", linux_root_login_ssh),
-    Check("ACC-02", "Password aging policy configured", "Access Control", linux_password_aging),
+    Check("ACC-06", "SSH root login restricted", "Access Control", linux_root_login_ssh),
+    Check("ACC-07", "Password aging policy configured", "Access Control", linux_password_aging),
     Check("ACC-03", "Privileged group membership reviewed", "Access Control", linux_wheel_sudo_members),
 ]
 
@@ -275,14 +291,35 @@ def windows_firewall():
 
 
 def windows_bitlocker():
-    rc, out, _ = run("manage-bde -status")
-    if rc == 0 and out:
-        if "Fully Encrypted" in out:
-            return PASS, "BitLocker reports at least one fully encrypted volume."
-        if "Protection On" in out:
-            return PASS, "BitLocker protection is on for at least one volume."
-        return WARN, "BitLocker is present but no volume appears fully encrypted/protected."
-    return MANUAL, "manage-bde not available or requires elevated privileges — verify BitLocker status manually."
+    command = (
+        "Get-BitLockerVolume | Where-Object { $_.VolumeType -in @('OperatingSystem','FixedData') } "
+        "| Select-Object MountPoint,VolumeType,VolumeStatus,ProtectionStatus | ConvertTo-Json -Compress"
+    )
+    rc, out, _ = _powershell(command, timeout=25)
+    if rc != 0 or not out.strip():
+        return MANUAL, "Could not enumerate fixed BitLocker volumes; verify manually with suitable permissions."
+    try:
+        volumes = json.loads(out)
+        if isinstance(volumes, dict):
+            volumes = [volumes]
+        if not isinstance(volumes, list) or not volumes:
+            return MANUAL, "No fixed OS/data volumes were returned by BitLocker; applicability requires manual verification."
+        incomplete, unprotected = [], []
+        for volume in volumes:
+            mount = str(volume.get("MountPoint") or "unknown volume")
+            state = str(volume.get("VolumeStatus") or "").lower().replace(" ", "")
+            protection = str(volume.get("ProtectionStatus") or "").lower()
+            if not state or not protection:
+                incomplete.append(mount)
+            elif state != "fullyencrypted" or protection != "on":
+                unprotected.append(mount)
+        if incomplete:
+            return MANUAL, "BitLocker state could not be fully interpreted for: " + ", ".join(incomplete)
+        if unprotected:
+            return FAIL, "BitLocker is not fully encrypted with protection ON for all fixed OS/data volumes: " + ", ".join(unprotected)
+        return PASS, f"BitLocker reports full encryption and protection ON for all {len(volumes)} fixed OS/data volume(s)."
+    except (ValueError, TypeError, AttributeError):
+        return MANUAL, "BitLocker returned an unexpected response; verify all fixed volumes manually."
 
 
 def windows_defender():
@@ -342,9 +379,9 @@ WINDOWS_CHECKS = [
     Check("ENC-01", "BitLocker disk encryption enabled", "Encryption", windows_bitlocker),
     Check("EPP-01", "Windows Defender antivirus enabled", "Endpoint Protection", windows_defender),
     Check("PATCH-01", "Recent OS update history available", "Patch Management", windows_updates),
-    Check("ACC-01", "Built-in Guest account disabled", "Access Control", windows_guest_account),
-    Check("ACC-02", "Local Administrators group reviewed", "Access Control", windows_admin_group),
-    Check("ACC-03", "Screen-lock timeout configured", "Access Control", windows_screen_lock),
+    Check("ACC-05", "Built-in Guest account disabled", "Access Control", windows_guest_account),
+    Check("ACC-03", "Local Administrators group reviewed", "Access Control", windows_admin_group),
+    Check("ACC-04", "Screen-lock timeout configured", "Access Control", windows_screen_lock),
 ]
 
 # --------------------------------------------------------------------------
@@ -419,8 +456,8 @@ MACOS_CHECKS = [
     Check("EPP-01", "Gatekeeper enabled", "Endpoint Protection", macos_gatekeeper),
     Check("EPP-02", "System Integrity Protection (SIP) enabled", "Endpoint Protection", macos_sip),
     Check("PATCH-01", "No pending macOS software updates", "Patch Management", macos_software_update),
-    Check("ACC-01", "Guest account disabled", "Access Control", macos_guest_account),
-    Check("ACC-02", "Screen-lock password required", "Access Control", macos_screen_lock),
+    Check("ACC-05", "Guest account disabled", "Access Control", macos_guest_account),
+    Check("ACC-04", "Screen-lock password required", "Access Control", macos_screen_lock),
 ]
 
 # --------------------------------------------------------------------------
@@ -467,6 +504,9 @@ def build_results():
     scored = [r for r in results if r["status"] in (PASS, WARN, FAIL)]
     passed = len([r for r in scored if r["status"] == PASS])
     score = round(100 * passed / len(scored)) if scored else None
+    status_counts = {status: sum(1 for r in results if r["status"] == status)
+                     for status in (PASS, WARN, FAIL, INFO, MANUAL)}
+    coverage = round(100 * len(scored) / len(results)) if results else 0
 
     return {
         "tool": "GRC Audit Tool (Open Source)",
@@ -475,6 +515,10 @@ def build_results():
         "platform": system if system in ("Linux", "Windows", "Darwin") else system,
         "hostname": socket.gethostname(),
         "score_percent": score,
+        "score_label": "Heuristic technical check score (not a compliance score)",
+        "scoring_method": "PASS divided by PASS + WARN + FAIL; INFO and MANUAL are excluded. This is not a framework compliance percentage.",
+        "status_counts": status_counts,
+        "assessment_coverage_percent": coverage,
         "results": results,
     }
 
@@ -546,13 +590,15 @@ def render_html(report):
     <div class="summary">
       <div class="score-circle">{score_html}</div>
       <div>
-        <div style="font-weight:700;font-size:16px;margin-bottom:4px;">Compliance Score (PASS / scored checks)</div>
+        <div style="font-weight:700;font-size:16px;margin-bottom:4px;">Heuristic technical check score (not a compliance score)</div>
         <div class="legend">{legend}</div>
-        <div style="color:#555;font-size:13px;">MANUAL/INFO items are not scored — they require human review or are provided for context.</div>
+        <div style="color:#555;font-size:13px;">PASS / (PASS + WARN + FAIL). INFO and MANUAL are excluded. Assessment coverage: {report['assessment_coverage_percent']}%.</div>
+        <div style="color:#555;font-size:13px;">Results: PASS {report['status_counts']['PASS']} | WARN {report['status_counts']['WARN']} | FAIL {report['status_counts']['FAIL']} | INFO {report['status_counts']['INFO']} | MANUAL {report['status_counts']['MANUAL']}</div>
+        <div style="color:#555;font-size:13px;">Framework mappings are indicative crosswalks, not evidence of CIS Benchmark conformance or NIST CSF implementation.</div>
       </div>
     </div>
     {sections}
-    <p class="footer">Generated by the open-source GRC Audit Tool. No data leaves this machine — all checks run locally using native OS utilities.</p>
+    <p class="footer">Generated by the open-source GRC Audit Tool. Checks run locally. Selected package-update checks may contact configured OS update repositories; reports are not uploaded.</p>
   </div>
 </body>
 </html>"""
@@ -606,7 +652,7 @@ def main():
         print(f"[+] HTML report written: {html_path}")
 
     score = report["score_percent"]
-    print(f"[i] Platform: {report['platform']}  |  Score: {score if score is not None else 'N/A'}%")
+    print(f"[i] Platform: {report['platform']}  |  Heuristic technical check score: {score if score is not None else 'N/A'}%  |  Coverage: {report['assessment_coverage_percent']}%")
     for r in report["results"]:
         print(f"    [{r['status']:6}] {r['control_id']:9} {r['title']}")
 
