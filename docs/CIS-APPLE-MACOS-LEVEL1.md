@@ -14,7 +14,7 @@ https://www.tenable.com/audits/CIS_Apple_macOS_26_Tahoe_v2.0.0_L1
 
 ## Implemented recommendations
 
-The current implementation represents sixteen recommendations: fifteen automated
+The current implementation represents eighteen recommendations: seventeen automated
 checks and one manual MDM/DDM review. All automated checks are read-only.
 
 | ID | Requirement | Evidence | Limitation |
@@ -35,6 +35,8 @@ checks and one manual MDM/DDM review. All automated checks are read-only.
 | 2.3.3.7 | Ensure Internet Sharing Is Disabled | `defaults read com.apple.nat NAT` | Missing/unrecognized NAT Enabled value is MANUAL. |
 | 2.3.3.10 | Ensure Bluetooth Sharing Is Disabled | `defaults -currentHost read com.apple.Bluetooth PrefKeyServicesEnabled` | Current-user preference only; missing/unreadable value is MANUAL. |
 | 2.6.5 | Ensure Gatekeeper Is Enabled | `spctl --status` | Does not assess all Gatekeeper policy, notarization, or managed-policy details. |
+| 2.11.1 | Ensure Screen Saver Inactivity Interval Is 15 Minutes Or Less | `defaults -currentHost read com.apple.screensaver idleTime` | Current-user preference; missing or unparseable value is MANUAL; zero (disabled) fails. |
+| 2.11.2 | Ensure Password Is Required Within 5 Seconds After Screen Saver or Display Off | `askForPassword` and `askForPasswordDelay` current-host preferences | Both must be readable; password required and delay 0–5 seconds.
 
 The exact recommendation IDs and procedures are based on the current Tahoe
 v2.0.0 audit index and item pages:
