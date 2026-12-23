@@ -493,7 +493,7 @@ def windows_cis_benchmark_metadata():
         "build": build,
         "recommendations_assessed": 14,
         "recommendations_automated": 12,
-        "recommendations_manual": 5,
+        "recommendations_manual": 9,
         "assessment_scope": "Twelve automated account-policy recommendations and two manual account-policy recommendations are assessed; other Level 1 recommendations are not assessed.",
         "compliance_claim": False,
     }
@@ -783,12 +783,12 @@ def macos_cis_benchmark_metadata():
         "version": benchmark_version,
         "operating_system_version": product_version,
         "profile": "Level 1",
-        "recommendations_assessed": 31,
+        "recommendations_assessed": 35,
         "recommendations_automated": 26,
         "recommendations_manual": 2,
         "compliance_claim": False,
         "reference": "https://www.cisecurity.org/benchmark/apple_os",
-    }, "Thirty-one Level 1 recommendations are represented: twenty-six automated and five manual; remaining recommendations are not assessed."
+    }, "Thirty-five Level 1 recommendations are represented: twenty-six automated and nine manual; remaining recommendations are not assessed."
 
 
 def _macos_cis_level1_check(recommendation_id, title, func, evidence_source):
@@ -955,6 +955,34 @@ def macos_cis_internet_sharing_disabled():
     if "enabled=1" in normalized or "enabled=true" in normalized:
         return FAIL, "Internet Sharing NAT is enabled."
     return MANUAL, "Internet Sharing NAT output did not contain a recognizable Enabled value."
+
+
+def macos_cis_menu_bar_control_center_manual():
+    return MANUAL, (
+        "Compare Menu Bar and Control Center icons and visibility settings with the organization's "
+        "approved macOS user-interface baseline; the expected set is organization-specific."
+    )
+
+
+def macos_cis_hot_corners_manual():
+    return MANUAL, (
+        "Inspect all four current-user hot-corner assignments and verify that each action matches "
+        "the organization's approved secure hot-corner policy."
+    )
+
+
+def macos_cis_universal_control_manual():
+    return MANUAL, (
+        "Review Universal Control device discovery, pointer/keyboard sharing, and cross-device "
+        "clipboard settings against the organization's approved device-sharing policy."
+    )
+
+
+def macos_cis_help_apple_search_manual():
+    return MANUAL, (
+        "Verify the effective Help Apple Improve Search setting in the current macOS privacy/search "
+        "configuration. A missing preference is not evidence that the feature is disabled."
+    )
 
 
 def macos_cis_remote_management_manual():
@@ -1419,6 +1447,30 @@ MACOS_CIS_LEVEL1_CHECKS = [
         "Ensure Administrator Password Is Required for System-Wide Preferences",
         macos_cis_system_preferences_admin_password_manual,
         "Manual review of authorization database system.preferences rights",
+    ),
+    _macos_cis_level1_check(
+        "2.4.1",
+        "Audit Menu Bar and Control Center Icons",
+        macos_cis_menu_bar_control_center_manual,
+        "Manual comparison against the organization's approved menu bar / Control Center baseline",
+    ),
+    _macos_cis_level1_check(
+        "2.7.1",
+        "Ensure Screen Saver Hot Corners Are Secure for the Current User",
+        macos_cis_hot_corners_manual,
+        "Manual review of all four current-user hot-corner assignments",
+    ),
+    _macos_cis_level1_check(
+        "2.8.1",
+        "Audit Universal Control Settings",
+        macos_cis_universal_control_manual,
+        "Manual review of Universal Control and cross-device sharing settings",
+    ),
+    _macos_cis_level1_check(
+        "2.9.1",
+        "Ensure Help Apple Improve Search Is Disabled",
+        macos_cis_help_apple_search_manual,
+        "Manual review of effective Help Apple Improve Search privacy setting",
     ),
 ]
 
