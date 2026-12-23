@@ -13,7 +13,7 @@ Official benchmark catalogue: https://www.cisecurity.org/benchmark/microsoft_win
 
 ## Implemented recommendation coverage
 
-This initial implementation assesses only shared account-policy recommendations in sections 1.1 and 1.2. It is a partial technical assessment, not a full Level 1 assessment.
+This implementation assesses shared account-policy recommendations in sections 1.1 and 1.2, plus a small Member Server local-account subset in section 2.3.1. It is a partial technical assessment, not a full Level 1 assessment.
 
 | Recommendation | Requirement | Evidence | Member Server | Domain Controller |
 |---|---|---|---|---|
