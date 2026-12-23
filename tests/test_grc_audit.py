@@ -83,6 +83,9 @@ class Windows11CISLevel1Tests(unittest.TestCase):
         self.assertEqual(metadata["benchmark"], "CIS Microsoft Windows 11 Enterprise Benchmark")
         self.assertEqual(metadata["version"], "5.1.1")
         self.assertEqual(metadata["profile"], "Level 1")
+        self.assertEqual(metadata["recommendations_assessed"], 11)
+        self.assertEqual(metadata["recommendations_automated"], 10)
+        self.assertEqual(metadata["recommendations_manual"], 1)
 
     def test_professional_edition_selects_standalone_benchmark(self):
         with patch.object(grc_audit, "_powershell", return_value=(
