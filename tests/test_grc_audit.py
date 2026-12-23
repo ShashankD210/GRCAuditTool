@@ -172,5 +172,27 @@ class ReportMappingTests(unittest.TestCase):
         self.assertEqual(mapping["mapping_status"], "none")
 
 
+
+class LinuxAuditTests(unittest.TestCase):
+    @patch.object(grc_audit, "which", side_effect=lambda name: name == "auditctl")
+    @patch.object(grc_audit, "run", return_value=(1, "", "permission denied"))
+    def test_auditctl_query_error_is_manual(self, _run, _which):
+        status, _ = grc_audit.linux_auditd()
+        self.assertEqual(status, grc_audit.MANUAL)
+
+    @patch.object(grc_audit, "which", side_effect=lambda name: name == "auditctl")
+    @patch.object(grc_audit, "run", return_value=(0, "enabled 1\nbacklog 0", ""))
+    def test_auditctl_enabled_status_passes_with_limited_evidence(self, _run, _which):
+        status, detail = grc_audit.linux_auditd()
+        self.assertEqual(status, grc_audit.PASS)
+        self.assertIn("not verified", detail)
+
+    @patch.object(grc_audit, "which", return_value=False)
+    @patch.object(grc_audit, "run", return_value=(3, "inactive", ""))
+    def test_inactive_auditd_service_fails(self, _run, _which):
+        status, _ = grc_audit.linux_auditd()
+        self.assertEqual(status, grc_audit.FAIL)
+
+
 if __name__ == "__main__":
     unittest.main()
