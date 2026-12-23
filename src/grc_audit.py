@@ -152,7 +152,7 @@ def linux_firewall():
         state = out.strip().lower()
         if rc == 0 and state == "running":
             return PASS, "firewalld is running."
-        if rc == 0 and state in ("not running", "stopped"):
+        if state in ("not running", "stopped"):
             return FAIL, "firewalld is installed but not running."
         return MANUAL, f"Could not determine firewalld status (exit code {rc})."
 
