@@ -85,7 +85,7 @@ class Windows11CISLevel1Tests(unittest.TestCase):
         self.assertEqual(metadata["profile"], "Level 1")
         self.assertEqual(metadata["recommendations_assessed"], 14)
         self.assertEqual(metadata["recommendations_automated"], 12)
-        self.assertEqual(metadata["recommendations_manual"], 18)
+        self.assertEqual(metadata["recommendations_manual"], 24)
 
     def test_professional_edition_selects_standalone_benchmark(self):
         with patch.object(grc_audit, "_powershell", return_value=(
@@ -534,7 +534,7 @@ class MacOSCISLevel1Tests(unittest.TestCase):
         self.assertEqual(metadata["version"], "2.0.0")
         self.assertEqual(metadata["profile"], "Level 1")
         self.assertFalse(metadata["compliance_claim"])
-        self.assertEqual(metadata["recommendations_assessed"], 47)
+        self.assertEqual(metadata["recommendations_assessed"], 53)
 
     def test_unsupported_macos_version_requires_manual_profile_selection(self):
         with patch.object(grc_audit, "run", return_value=(0, "13.6.4", "")):
@@ -550,7 +550,7 @@ class MacOSCISLevel1Tests(unittest.TestCase):
         self.assertIsNone(metadata)
         self.assertIn("Could not determine", detail)
 
-    def test_all_forty_seven_recommendations_have_level1_metadata(self):
+    def test_all_fifty_three_recommendations_have_level1_metadata(self):
         self.assertCountEqual(
             [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS],
             ["2.2.1", "2.6.5", "2.2.2", "2.3.3.1", "2.3.3.4",
@@ -622,7 +622,7 @@ class MacOSTahoeSoftwareUpdateTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         for recommendation_id in ("1.1", "1.2", "1.3", "1.4", "1.5", "1.6"):
             self.assertIn(recommendation_id, ids)
-        self.assertEqual(len(ids), 47)
+        self.assertEqual(len(ids), 53)
 
     def test_softwareupdate_no_pending_updates_passes(self):
         with patch.object(grc_audit, "run", return_value=(0, "No new software available.", "")):
@@ -664,7 +664,7 @@ class MacOSTahoeSharingServiceTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         for recommendation_id in ("2.3.3.2", "2.3.3.3", "2.3.3.6", "2.3.3.7", "2.3.3.10"):
             self.assertIn(recommendation_id, ids)
-        self.assertEqual(len(ids), 47)
+        self.assertEqual(len(ids), 53)
 
     def test_file_sharing_launchd_disabled_passes_enabled_fails_missing_manual(self):
         with patch.object(grc_audit, "run", return_value=(0, '"com.apple.smbd" => disabled', "")):
@@ -711,7 +711,7 @@ class MacOSTahoeScreenLockTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         self.assertIn("2.11.1", ids)
         self.assertIn("2.11.2", ids)
-        self.assertEqual(len(ids), 47)
+        self.assertEqual(len(ids), 53)
 
     def test_screen_saver_interval_threshold(self):
         with patch.object(grc_audit, "run", return_value=(0, "900", "")):
@@ -756,7 +756,7 @@ class MacOSTahoeLoginPolicyTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         for recommendation_id in ("2.11.3", "2.11.4", "2.11.5", "2.12.1"):
             self.assertIn(recommendation_id, ids)
-        self.assertEqual(len(ids), 47)
+        self.assertEqual(len(ids), 53)
 
     def test_login_banner_remains_manual_even_when_text_is_present(self):
         with patch.object(grc_audit, "run", return_value=(0, "Authorized use only.", "")):
@@ -793,7 +793,7 @@ class MacOSTahoeAirDropTimeAndFileVaultTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         for recommendation_id in ("2.3.1.1", "2.3.1.2", "2.3.2.1", "2.3.2.2", "2.6.6", "2.10.3"):
             self.assertIn(recommendation_id, ids)
-        self.assertEqual(len(ids), 47)
+        self.assertEqual(len(ids), 53)
 
     def test_airdrop_and_airplay_profile_flags_are_inverted_correctly(self):
         with patch.object(grc_audit, "_macos_preference_bool", return_value=(grc_audit.FAIL, "false")):
@@ -852,7 +852,7 @@ class MacOSTahoeManualRecommendationTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         for recommendation_id in ("2.3.3.5", "2.3.4.2", "2.6.8"):
             self.assertIn(recommendation_id, ids)
-        self.assertEqual(len(ids), 47)
+        self.assertEqual(len(ids), 53)
 
     def test_remote_management_time_machine_and_admin_preference_controls_remain_manual(self):
         self.assertEqual(grc_audit.macos_cis_remote_management_manual()[0], grc_audit.MANUAL)
@@ -866,7 +866,7 @@ class MacOSTahoeManualUiRecommendationTests(unittest.TestCase):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         for recommendation_id in ("2.4.1", "2.7.1", "2.8.1", "2.9.1"):
             self.assertIn(recommendation_id, ids)
-        self.assertEqual(len(ids), 47)
+        self.assertEqual(len(ids), 53)
 
     def test_ui_and_privacy_recommendations_remain_manual(self):
         self.assertEqual(grc_audit.macos_cis_menu_bar_control_center_manual()[0], grc_audit.MANUAL)
@@ -880,7 +880,7 @@ class MacOSTahoePowerNapTests(unittest.TestCase):
     def test_power_nap_recommendation_is_registered(self):
         ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
         self.assertIn("2.10.2", ids)
-        self.assertEqual(len(ids), 47)
+        self.assertEqual(len(ids), 53)
 
     def test_power_nap_checks_intel_hardware_and_all_power_profiles(self):
         with patch.object(grc_audit, "run", side_effect=[
@@ -908,7 +908,7 @@ class MacOSTahoeGuestLoginTests(unittest.TestCase):
         self.assertIn("2.13.1", ids)
         self.assertIn("2.13.2", ids)
         self.assertIn("2.13.3", ids)
-        self.assertEqual(len(ids), 47)
+        self.assertEqual(len(ids), 53)
 
     def test_guest_account_check_uses_existing_native_evidence(self):
         with patch.object(grc_audit, "macos_guest_account", return_value=(grc_audit.PASS, "Guest disabled")):
@@ -935,7 +935,7 @@ class MacOSTahoeAppleIntelligenceManualTests(unittest.TestCase):
         for recommendation_id in ("2.5.1.2", "2.5.1.3", "2.5.1.4", "2.5.1.5",
                                   "2.5.1.6", "2.5.1.7", "2.5.2.1", "2.5.2.2"):
             self.assertIn(recommendation_id, ids)
-        self.assertEqual(len(ids), 47)
+        self.assertEqual(len(ids), 53)
 
     def test_apple_intelligence_and_siri_controls_remain_manual(self):
         functions = (
@@ -947,6 +947,27 @@ class MacOSTahoeAppleIntelligenceManualTests(unittest.TestCase):
             grc_audit.macos_cis_mail_smart_replies_manual,
             grc_audit.macos_cis_siri_disabled_manual,
             grc_audit.macos_cis_siri_listening_disabled_manual,
+        )
+        for check in functions:
+            self.assertEqual(check()[0], grc_audit.MANUAL)
+
+
+
+class MacOSTahoeAnalyticsManualTests(unittest.TestCase):
+    def test_analytics_privacy_recommendations_are_registered(self):
+        ids = [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS]
+        for recommendation_id in ("2.6.3.1", "2.6.3.2", "2.6.3.3", "2.6.3.4", "2.6.3.5", "2.6.4"):
+            self.assertIn(recommendation_id, ids)
+        self.assertEqual(len(ids), 53)
+
+    def test_analytics_privacy_controls_remain_manual(self):
+        functions = (
+            grc_audit.macos_cis_share_mac_analytics_manual,
+            grc_audit.macos_cis_improve_siri_dictation_manual,
+            grc_audit.macos_cis_assistive_voice_analytics_manual,
+            grc_audit.macos_cis_share_with_app_developers_manual,
+            grc_audit.macos_cis_share_icloud_analytics_manual,
+            grc_audit.macos_cis_limit_ad_tracking_manual,
         )
         for check in functions:
             self.assertEqual(check()[0], grc_audit.MANUAL)
