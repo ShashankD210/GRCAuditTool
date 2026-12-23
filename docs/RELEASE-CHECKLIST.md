@@ -1,0 +1,47 @@
+# Release Readiness Checklist
+
+Do not create or push a version tag until every applicable item below is complete.
+
+## Automated gates
+
+- [ ] CI unit tests pass on Ubuntu, Windows, and macOS for Python 3.10 and 3.13.
+- [ ] Linux, Windows, and macOS PyInstaller builds complete.
+- [ ] Each built executable passes its JSON-report smoke test.
+- [ ] Tagged-release test matrix passes before release builds begin.
+- [ ] Linux and Windows release artifacts are present and non-empty.
+- [ ] macOS executable is Developer ID signed, signature-verified, notarized, and passes Gatekeeper assessment.
+- [ ] Release contains the three platform assets and a generated `SHA256SUMS` manifest.
+
+## Required macOS repository secrets
+
+Configure these under repository **Settings → Secrets and variables → Actions**. Values must come from the repository owner / Apple Developer account and must never be committed:
+
+- `MACOS_DEVELOPER_ID_CERTIFICATE_P12_BASE64`: base64-encoded Developer ID Application certificate exported as a password-protected PKCS#12 file.
+- `MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD`: password for that PKCS#12 file.
+- `MACOS_DEVELOPER_ID_APPLICATION`: exact codesign identity string, for example `Developer ID Application: Legal Entity (TEAMID)`.
+- `MACOS_KEYCHAIN_PASSWORD`: one-time password used for the temporary CI keychain.
+- `MACOS_NOTARY_APPLE_ID`: Apple ID authorized for notarization.
+- `MACOS_NOTARY_APP_PASSWORD`: Apple app-specific password.
+- `MACOS_NOTARY_TEAM_ID`: Apple Developer Team ID.
+
+The release workflow intentionally fails the macOS job when any required secret is absent. The repository connection cannot create or inspect these secret values; the owner must configure them.
+
+## Manual release inspection
+
+- [ ] Run the application on a clean supported Linux host and verify JSON/HTML reports.
+- [ ] Run the application on a clean supported Windows host and verify JSON/HTML reports.
+- [ ] On macOS, download the signed ZIP on a separate machine, extract it, verify the signature, and test first launch / Gatekeeper behaviour.
+- [ ] Confirm the generated reports contain no unexpected secrets or unintended host data before sharing any sample.
+- [ ] Review release notes, supported Python/runtime versions, and known assessment limitations.
+- [ ] Verify SHA-256 values against downloaded assets.
+
+## Framework mapping review
+
+- [ ] Confirm the selected CIS Controls v8.1 Safeguards are applicable to the asset class and implementation group.
+- [ ] Confirm NIST CSF 2.0 subcategory references against the NIST Reference Tool.
+- [ ] Do not claim CIS Benchmark conformance until a specific OS benchmark version, profile, recommendation ID, applicability test, and evidence procedure are implemented and reviewed.
+- [ ] Treat INFO and MANUAL findings as unresolved evidence gaps, not passes.
+
+## Current repository note
+
+The historical `GRCAuditTool` release entry has no binary assets. Do not direct users to it for executable downloads. A future versioned release should supersede it with verified artifacts and checksums.

@@ -7,7 +7,7 @@ echo === GRC Audit Tool - Windows build ===
 
 python --version >nul 2>&1
 if errorlevel 1 (
-    echo ERROR: Python was not found on PATH. Install Python 3.9+ from https://python.org and re-run.
+    echo ERROR: Python was not found on PATH. Install Python 3.10+ from https://python.org and re-run.
     exit /b 1
 )
 

@@ -4,7 +4,7 @@
 
 | Version | Supported |
 | --- | --- |
-| 1.0.x | :white_check_mark: |
+| 1.1.x | :white_check_mark: |
 
 Security fixes are made against the latest supported release. Users should upgrade
 to the latest version before reporting an issue where practical.

@@ -15,7 +15,7 @@ a lightweight technical audit of the local machine with indicative CIS Controls 
 | Category | Linux | Windows | macOS |
 |---|---|---|---|
 | Network Security | Firewall (ufw/firewalld), common TCP ports on IPv4 loopback | Windows Firewall, common TCP ports on IPv4 loopback | Application Firewall, common TCP ports on IPv4 loopback |
-| Encryption | LUKS disk encryption | BitLocker | FileVault |
+| Encryption | LUKS backing for the root filesystem (other volumes not assessed) | BitLocker on all enumerated fixed OS/data volumes | FileVault status |
 | Endpoint Protection | — | Windows Defender | Gatekeeper, SIP |
 | Logging & Auditing | auditd | — | — |
 | Patch Management | apt/dnf/yum pending updates | Recent hotfix history | Pending software updates |
@@ -40,7 +40,9 @@ python3 src/grc_audit.py
 
 Platform-specific executables are built by GitHub Actions. For permanent downloads,
 use the **Releases** page and select the asset matching your operating system.
-Release assets are produced when a version tag (for example, `v1.1.0`) is pushed.
+Release assets are produced when a version tag (for example, `v1.1.1`) is pushed. The macOS release asset is a Developer ID-signed and notarized ZIP; the release workflow deliberately fails if signing/notarization credentials are not configured. Releases include a `SHA256SUMS` manifest, and each built executable is smoke-tested before publication.
+
+The earlier `GRCAuditTool` release entry currently has no binary assets; use a future versioned release with verified assets rather than that legacy entry.
 
 For a development build, open the latest successful
 [CI workflow run](https://github.com/ShashankD210/GRCAuditTool/actions/workflows/ci.yml)
@@ -66,7 +68,8 @@ build_windows.bat
 ```
 
 Requirements to build: Python 3.10+ on the build machine only (not needed to
-*run* the resulting executable).
+*run* the resulting executable). A locally built macOS binary is unsigned; only the
+release workflow signs and notarizes the public macOS ZIP.
 
 ## Safety and audit limitations
 
@@ -77,12 +80,14 @@ coverage of some checks, but should be done only when appropriate.
 
 The heuristic technical check score is a lightweight indicator, not a compliance percentage or certification. INFO and
 MANUAL results are excluded from the score; WARN and FAIL results are included.
-Some platform checks are best-effort and must be validated against your actual policy and benchmark version. The CIS Controls v8.1 and NIST CSF 2.0 references are indicative crosswalks only, not official mappings, a full CIS Benchmark mapping, or evidence of framework conformance. Exact CIS Benchmark references require a selected operating-system benchmark, version, profile, and verified test procedure.
+Some platform checks are best-effort and must be validated against your actual policy and benchmark version. The CIS Controls v8.1 and NIST CSF 2.0 references are indicative crosswalks only, not official certification mappings, a full CIS Benchmark mapping, or evidence of framework conformance. See [Framework Crosswalk Methodology](docs/FRAMEWORK-MAPPINGS.md) for the control-by-control rationale and evidence limitations. Reports label crosswalks as conditional, partial, indicative, or unmapped where appropriate; review the evidence limitation and select the correct asset profile before relying on a reference. Exact CIS Benchmark references require a selected operating-system benchmark, version, profile, and verified test procedure.
 
 The common-port check probes IPv4 loopback only; it is not a full listener inventory or network scan and does not verify services bound only to other interfaces or IPv6.
 
 Generated HTML/JSON reports can contain hostnames and system configuration details.
 Keep them out of public repositories and share them only with authorized recipients.
+
+See the [Release Readiness Checklist](docs/RELEASE-CHECKLIST.md) before creating a version tag.
 
 ## Tests and continuous integration
 
@@ -93,8 +98,13 @@ python -m unittest discover -s tests -v
 ```
 
 GitHub Actions runs the test suite on Linux, Windows, and macOS with Python 3.10 and
-3.13, and builds a platform-specific executable for each operating system. Build
-artifacts are available from the corresponding workflow run for 14 days.
+3.13, and builds a platform-specific executable for each operating system. Release builds
+run the same test matrix first. macOS release publication additionally requires the
+following repository Actions secrets: `MACOS_DEVELOPER_ID_CERTIFICATE_P12_BASE64`,
+`MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD`, `MACOS_DEVELOPER_ID_APPLICATION`,
+`MACOS_KEYCHAIN_PASSWORD`, `MACOS_NOTARY_APPLE_ID`, `MACOS_NOTARY_APP_PASSWORD`, and
+`MACOS_NOTARY_TEAM_ID`. These secrets must belong to the project owner and must never
+be committed to the repository. CI artifacts are available for 14 days.
 
 ## Source
 
