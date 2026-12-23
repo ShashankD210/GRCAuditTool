@@ -534,7 +534,7 @@ class MacOSCISLevel1Tests(unittest.TestCase):
         self.assertEqual(metadata["version"], "2.0.0")
         self.assertEqual(metadata["profile"], "Level 1")
         self.assertFalse(metadata["compliance_claim"])
-        self.assertEqual(metadata["recommendations_assessed"], 2)
+        self.assertEqual(metadata["recommendations_assessed"], 5)
 
     def test_unsupported_macos_version_requires_manual_profile_selection(self):
         with patch.object(grc_audit, "run", return_value=(0, "13.6.4", "")):
@@ -553,7 +553,7 @@ class MacOSCISLevel1Tests(unittest.TestCase):
     def test_only_two_verified_recommendations_are_registered(self):
         self.assertEqual(
             [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS],
-            ["2.2.1", "2.6.5"],
+            ["2.2.1", "2.6.5", "2.2.2", "2.3.3.1", "2.3.3.4"],
         )
         for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS:
             self.assertEqual(check.benchmark["profile"], "Level 1")
@@ -572,6 +572,46 @@ class MacOSCISLevel1Tests(unittest.TestCase):
             result = check.run()
         self.assertEqual(result["status"], grc_audit.PASS)
         self.assertEqual(result["benchmark"]["recommendation_id"], "2.6.5")
+
+
+class MacOSTahoeNetworkSharingTests(unittest.TestCase):
+    def test_recommendation_registry_contains_five_verified_ids(self):
+        self.assertEqual(
+            [check.control_id for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS],
+            ["2.2.1", "2.6.5", "2.2.2", "2.3.3.1", "2.3.3.4"],
+        )
+
+    def test_firewall_stealth_mode_on_passes_and_off_fails(self):
+        with patch.object(grc_audit, "run", return_value=(0, "Stealth mode is on.", "")):
+            self.assertEqual(grc_audit.macos_firewall_stealth_mode()[0], grc_audit.PASS)
+        with patch.object(grc_audit, "run", return_value=(0, "Stealth mode is off.", "")):
+            self.assertEqual(grc_audit.macos_firewall_stealth_mode()[0], grc_audit.FAIL)
+
+    def test_screen_sharing_disabled_launchd_policy_passes(self):
+        output = 'disabled services = { "com.apple.screensharing" => disabled }'
+        with patch.object(grc_audit, "run", return_value=(0, output, "")):
+            self.assertEqual(grc_audit.macos_screen_sharing_disabled()[0], grc_audit.PASS)
+
+    def test_screen_sharing_enabled_launchd_policy_fails(self):
+        output = 'disabled services = { "com.apple.screensharing" => enabled }'
+        with patch.object(grc_audit, "run", return_value=(0, output, "")):
+            self.assertEqual(grc_audit.macos_screen_sharing_disabled()[0], grc_audit.FAIL)
+
+    def test_missing_screen_sharing_policy_is_manual(self):
+        with patch.object(grc_audit, "run", return_value=(0, "disabled services = { }", "")):
+            self.assertEqual(grc_audit.macos_screen_sharing_disabled()[0], grc_audit.MANUAL)
+
+    def test_remote_login_off_passes_and_on_fails(self):
+        with patch.object(grc_audit, "run", return_value=(0, "Remote Login: Off", "")):
+            self.assertEqual(grc_audit.macos_remote_login_disabled()[0], grc_audit.PASS)
+        with patch.object(grc_audit, "run", return_value=(0, "Remote Login: On", "")):
+            self.assertEqual(grc_audit.macos_remote_login_disabled()[0], grc_audit.FAIL)
+
+    def test_remote_login_query_failure_is_manual(self):
+        with patch.object(grc_audit, "run", return_value=(1, "", "must be root")):
+            self.assertEqual(grc_audit.macos_remote_login_disabled()[0], grc_audit.MANUAL)
+
+
 
 
 if __name__ == "__main__":
