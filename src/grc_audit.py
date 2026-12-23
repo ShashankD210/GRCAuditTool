@@ -78,6 +78,7 @@ CONTROL_MAPPINGS = {
     "ACC-05": {"mapping_status": "partial", "cis_controls_v8_1": ["4.7"], "nist_csf_2_0": ["PR.AA-01"], "rationale": "Guest-account state is one default-account indicator; other vendor/default accounts are not inventoried."},
     "EPP-01": {"mapping_status": "partial", "cis_controls_v8_1": ["10.1"], "nist_csf_2_0": ["PR.PS-01"], "rationale": "The check inspects a platform-native anti-malware status signal; it does not establish enterprise-wide deployment, central management, or update health."},
     "EPP-02": {"mapping_status": "partial", "cis_controls_v8_1": ["10.5"], "nist_csf_2_0": ["PR.PS-01"], "rationale": "Gatekeeper and SIP are platform anti-exploitation/integrity indicators; this does not evaluate every applicable exploit-mitigation feature."},
+    "MDM-01": {"mapping_status": "none", "cis_controls_v8_1": [], "nist_csf_2_0": [], "rationale": "MDM enrollment is contextual device inventory; it does not establish effective security configuration or a CIS safeguard outcome."},
     "NET-02": {"mapping_status": "none", "cis_controls_v8_1": [], "nist_csf_2_0": [], "rationale": "Loopback-only port reachability is diagnostic context; it is not sufficient evidence for a CIS safeguard or NIST CSF outcome."},
 }
 
@@ -1354,6 +1355,34 @@ def macos_screen_lock():
     return MANUAL, "Could not determine screen-lock password requirement for the current user."
 
 
+def macos_mdm_enrollment_status():
+    """Report MDM enrollment as context only; never treat it as policy evidence."""
+    rc, out, _ = run([
+        "/usr/bin/profiles", "status", "-type", "enrollment"
+    ])
+    if rc != 0 or not out.strip():
+        return MANUAL, "Could not query macOS MDM enrollment status; individual policy effectiveness is not established."
+    enrollment = next(
+        (line.split(":", 1)[1].strip().lower()
+         for line in out.splitlines()
+         if line.strip().lower().startswith("mdm enrollment:")),
+        None,
+    )
+    if enrollment in ("yes", "true"):
+        return INFO, (
+            "macOS reports MDM enrollment. This confirms enrollment status only; "
+            "it does not prove that any specific configuration profile or DDM declaration is assigned, installed, or effective."
+        )
+    if enrollment in ("no", "false"):
+        return INFO, (
+            "macOS reports no MDM enrollment. This is contextual inventory only and does not assess local preferences or other management mechanisms."
+        )
+    return MANUAL, (
+        "The profiles command did not return a recognized MDM enrollment state; "
+        "do not infer effective configuration from missing or ambiguous enrollment evidence."
+    )
+
+
 MACOS_CHECKS = [
     Check("NET-01", "Application Firewall enabled", "Network Security", macos_firewall),
     Check("ENC-01", "FileVault disk encryption enabled", "Encryption", macos_filevault),
@@ -1362,6 +1391,7 @@ MACOS_CHECKS = [
     Check("PATCH-01", "No pending macOS software updates", "Patch Management", macos_software_update),
     Check("ACC-05", "Guest account disabled", "Access Control", macos_guest_account),
     Check("ACC-04", "Screen-lock password required", "Access Control", macos_screen_lock),
+    Check("MDM-01", "MDM enrollment status (context only)", "System Information", macos_mdm_enrollment_status),
 ]
 
 MACOS_CIS_LEVEL1_CHECKS = [

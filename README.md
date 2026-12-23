@@ -56,7 +56,7 @@ Windows 11 and Windows Server 2022 have separate benchmark mappings. The Windows
 
 The macOS assessor targets CIS Apple macOS 26 Tahoe Benchmark v2.0.0 Level 1. It currently represents **53 of the benchmark's estimated 93 Level 1 items**: 29 automated checks and 24 explicit manual assessments. Automated checks are read-only and return MANUAL when reliable evidence is unavailable. The remaining benchmark items are not assessed. This is partial recommendation coverage, not a CIS compliance claim.
 
-See [CIS Apple macOS Level 1](docs/CIS-APPLE-MACOS-LEVEL1.md) for the exact recommendation IDs, evidence sources, limitations, and unassessed scope.
+See [CIS Apple macOS Level 1](docs/CIS-APPLE-MACOS-LEVEL1.md) for the exact recommendation IDs, evidence sources, limitations, and unassessed scope. See [macOS MDM evidence boundaries](docs/MACOS-MDM-EVIDENCE.md) for effective-configuration validation requirements.
 
 ## Building the executable yourself
 
