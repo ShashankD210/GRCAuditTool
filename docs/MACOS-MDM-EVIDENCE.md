@@ -15,6 +15,16 @@ This document defines the evidence boundary for GRCAuditTool's macOS checks. It 
 | `profiles show -type configuration` | Configuration profile information exposed by the local macOS profile subsystem | That every DDM declaration or managed setting is represented in the output |
 | MDM/DDM administrator export with device identity, payload/declaration, scope and evaluation status | Stronger evidence of intended and evaluated management state | That the local device has successfully applied every setting unless device-side state is also corroborated |
 
+## Declarative management channel requirements
+
+On macOS, device-channel and user-channel management are distinct. A DDM declaration can be enabled and evaluated for one channel without establishing the corresponding state for the other. For each recommendation, the evidence record must therefore identify the relevant channel (device, user, or both), declaration identifier, device/user assignment, and the status reported for that channel. A device-level status response must not be generalized to every user, and a user-channel result must not be treated as device-wide enforcement.
+
+Apple's declarative-management protocol uses declaration synchronization and status reporting. The MDM service enables DDM through a `DeclarativeManagementCommand`; the device then synchronizes declarations and reports status. On macOS, the service must manage the device and user channels separately where both are in scope. See Apple's [Integrating declarative management](https://developer.apple.com/documentation/devicemanagement/integrating-declarative-management) documentation.
+
+### Collection safety
+
+Apple documents rate limits on `profiles show`, `profiles validate`, and `profiles renew` for certain organization-owned Macs running macOS 13 or later. Do not make frequent or fleet-wide polling of these commands the primary evidence collection strategy. Prefer timestamped MDM/DDM administrator exports and use local profile inspection as a corroborating, controlled diagnostic.
+
 ## Required fail-closed behavior
 
 - Missing, unreadable, ambiguous, or conflicting policy evidence must produce `MANUAL`, not `PASS`.
