@@ -785,7 +785,7 @@ def macos_cis_benchmark_metadata():
         "profile": "Level 1",
         "recommendations_assessed": 39,
         "recommendations_automated": 29,
-        "recommendations_manual": 2,
+        "recommendations_manual": 10,
         "compliance_claim": False,
         "reference": "https://www.cisecurity.org/benchmark/apple_os",
     }, "Thirty-nine Level 1 recommendations are represented: twenty-nine automated and ten manual; remaining recommendations are not assessed."
