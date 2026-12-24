@@ -42,6 +42,8 @@ from platforms.linux.privileged_groups import privileged_group_membership_check
 from platforms.windows.firewall import windows_firewall_status_check
 from platforms.windows.defender import windows_defender_status_check
 from platforms.windows.updates import pending_windows_updates_check
+from platforms.macos.firewall import firewall_status_check as macos_firewall_status_check
+from platforms.macos.filevault import filevault_status_check as macos_filevault_status_check
 
 VERSION = "1.1.1"
 
@@ -712,27 +714,17 @@ def _macos_cis_level1_check(recommendation_id, title, func, evidence_source):
 
 
 def macos_firewall():
-    rc, out, _ = run("/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate")
-    evidence = out.strip().lower()
-    if rc != 0 or not evidence:
-        return MANUAL, "Could not query the macOS Application Firewall state."
-    if "state = 1" in evidence or "firewall is enabled" in evidence:
-        return PASS, "macOS Application Firewall is enabled."
-    if "state = 0" in evidence or "firewall is disabled" in evidence:
-        return FAIL, "macOS Application Firewall is disabled."
-    return MANUAL, "Application Firewall returned an unrecognized state; verify manually."
+    """Check macOS Application Firewall state through the platform module."""
+    return macos_firewall_status_check(
+        run, passed=PASS, failed=FAIL, manual=MANUAL
+    )
 
 
 def macos_filevault():
-    rc, out, _ = run("fdesetup status")
-    evidence = out.strip().lower()
-    if rc != 0 or not evidence:
-        return MANUAL, "Could not query FileVault status."
-    if "filevault is on" in evidence:
-        return PASS, "FileVault disk encryption is On."
-    if "filevault is off" in evidence:
-        return FAIL, "FileVault disk encryption is Off."
-    return MANUAL, "FileVault returned an unrecognized state; verify encryption manually."
+    """Check FileVault encryption state through the platform module."""
+    return macos_filevault_status_check(
+        run, passed=PASS, failed=FAIL, manual=MANUAL
+    )
 
 
 def macos_gatekeeper():
