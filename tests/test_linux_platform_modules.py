@@ -159,12 +159,12 @@ class LinuxFirewallModuleTests(unittest.TestCase):
         return run, outcome
 
     def test_ufw_active(self):
-        run, result = self.check({"ufw"}, (0, "Status: active\\n", ""))
+        run, result = self.check({"ufw"}, (0, "Status: active\n", ""))
         self.assertEqual(result[0], PASS)
         run.assert_called_once_with(["ufw", "status"])
 
     def test_ufw_inactive(self):
-        _, result = self.check({"ufw"}, (0, "Status: inactive\\n", ""))
+        _, result = self.check({"ufw"}, (0, "Status: inactive\n", ""))
         self.assertEqual(result[0], FAIL)
 
     def test_ufw_unrecognized_or_failed_is_manual(self):
@@ -172,12 +172,12 @@ class LinuxFirewallModuleTests(unittest.TestCase):
         self.assertEqual(result[0], MANUAL)
 
     def test_firewalld_running(self):
-        run, result = self.check({"firewall-cmd"}, (0, "running\\n", ""))
+        run, result = self.check({"firewall-cmd"}, (0, "running\n", ""))
         self.assertEqual(result[0], PASS)
         run.assert_called_once_with(["firewall-cmd", "--state"])
 
     def test_firewalld_stopped(self):
-        _, result = self.check({"firewall-cmd"}, (0, "not running\\n", ""))
+        _, result = self.check({"firewall-cmd"}, (0, "not running\n", ""))
         self.assertEqual(result[0], FAIL)
 
     def test_firewalld_unknown_is_manual(self):
@@ -185,7 +185,7 @@ class LinuxFirewallModuleTests(unittest.TestCase):
         self.assertEqual(result[0], MANUAL)
 
     def test_permissive_empty_iptables_policy_warns(self):
-        _, result = self.check(set(), (0, "Chain INPUT (policy ACCEPT)\\n\\n", ""))
+        _, result = self.check(set(), (0, "Chain INPUT (policy ACCEPT)\n\n", ""))
         self.assertEqual(result[0], WARN)
 
     def test_iptables_rules_or_unavailable_is_manual(self):
@@ -200,7 +200,7 @@ class LinuxPasswordAgingModuleTests(unittest.TestCase):
         return run, outcome
 
     def test_reads_password_aging_defaults(self):
-        run, result = self.check((0, "PASS_MAX_DAYS 90\\nPASS_MIN_DAYS 1\\n", ""))
+        run, result = self.check((0, "PASS_MAX_DAYS 90\nPASS_MIN_DAYS 1\n", ""))
         self.assertEqual(result[0], INFO)
         self.assertIn("PASS_MAX_DAYS", result[1])
         run.assert_called_once_with(
@@ -224,8 +224,8 @@ class LinuxPrivilegedGroupModuleTests(unittest.TestCase):
 
     def test_reports_sudo_and_wheel_members(self):
         run, result = self.check([
-            (0, "sudo:x:27:alice,bob\\n", ""),
-            (0, "wheel:x:10:carol\\n", ""),
+            (0, "sudo:x:27:alice,bob\n", ""),
+            (0, "wheel:x:10:carol\n", ""),
         ])
         self.assertEqual(result[0], INFO)
         self.assertIn("alice,bob", result[1])
@@ -234,8 +234,8 @@ class LinuxPrivilegedGroupModuleTests(unittest.TestCase):
 
     def test_empty_groups_are_reported_as_none_listed(self):
         _, result = self.check([
-            (0, "sudo:x:27:\\n", ""),
-            (0, "wheel:x:10:\\n", ""),
+            (0, "sudo:x:27:\n", ""),
+            (0, "wheel:x:10:\n", ""),
         ])
         self.assertEqual(result[0], INFO)
         self.assertIn("none listed", result[1])
