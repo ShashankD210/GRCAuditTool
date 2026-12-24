@@ -14,7 +14,7 @@ def auditd_status_check(which, run, *, manual, passed, warn, failed):
                 "Could not query Linux Audit status; permissions or audit "
                 "subsystem state may prevent verification."
             )
-        normalized = out.replace("\\n", " ")
+        normalized = out.replace("\n", " ")
         if "enabled 1" in normalized:
             return passed, (
                 "Linux Audit Framework reports enabled. Rule coverage, "
