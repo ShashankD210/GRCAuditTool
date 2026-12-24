@@ -855,7 +855,7 @@ def _macos_cis_level1_check(recommendation_id, title, func, evidence_source):
             "evidence_source": evidence_source,
             "evidence_method": (
                 "Manual reviewer inspection of the policy or configuration identified in evidence_source"
-                if evidence_source.startswith("Manual review") or evidence_source.startswith("Manual inventory")
+                if evidence_source.startswith("Manual ")
                 else "Read-only execution of the command or preference query identified in evidence_source, interpreted by the check-specific parser"
             ),
             "evidence_scope": "The single CIS recommendation setting or service state identified by this check; no broader host or fleet assessment is implied",
