@@ -19,6 +19,32 @@ class ReportEvidenceTraceabilityTests(unittest.TestCase):
         captured = datetime.datetime.fromisoformat(result["evidence"]["captured_at_utc"])
         self.assertIsNotNone(captured.tzinfo)
 
+    def test_explicit_provenance_metadata_is_preserved_without_inference(self):
+        check = grc_audit.Check(
+            "TRACE-02", "Scoped check", "Tests",
+            lambda: (grc_audit.PASS, "observed fixture"),
+            benchmark={
+                "evidence_source": "fixture command",
+                "evidence_method": "read-only command",
+                "evidence_scope": "current system profile",
+                "evidence_limitations": "does not inspect per-user overrides",
+            },
+        )
+        evidence = check.run()["evidence"]
+        self.assertEqual(evidence["method"], "read-only command")
+        self.assertEqual(evidence["scope"], "current system profile")
+        self.assertEqual(evidence["limitations"], "does not inspect per-user overrides")
+
+    def test_unspecified_provenance_is_not_invented(self):
+        check = grc_audit.Check(
+            "TRACE-03", "Unspecified check", "Tests",
+            lambda: (grc_audit.MANUAL, "manual review"),
+        )
+        evidence = check.run()["evidence"]
+        self.assertNotIn("method", evidence)
+        self.assertNotIn("scope", evidence)
+        self.assertNotIn("limitations", evidence)
+
     def test_html_report_renders_and_escapes_evidence_metadata(self):
         report = {
             "hostname": "trace-host", "platform": "Linux", "generated_utc": "2026-12-23T12:00:00+00:00", "version": grc_audit.VERSION, "score_percent": None,
@@ -28,7 +54,13 @@ class ReportEvidenceTraceabilityTests(unittest.TestCase):
             "results": [{
                 "control_id": "TRACE-01", "title": "Traceable check", "category": "Tests",
                 "status": grc_audit.INFO, "detail": "fixture", "mappings": {},
-                "evidence": {"source": "<script>source</script>", "captured_at_utc": "2026-12-23T12:00:00+00:00"},
+                "evidence": {
+                    "source": "<script>source</script>",
+                    "captured_at_utc": "2026-12-23T12:00:00+00:00",
+                    "method": "<script>method</script>",
+                    "scope": "current system",
+                    "limitations": "not all user profiles",
+                },
             }],
         }
         rendered = grc_audit.render_html(report)
@@ -36,6 +68,11 @@ class ReportEvidenceTraceabilityTests(unittest.TestCase):
         self.assertIn("2026-12-23T12:00:00+00:00", rendered)
         self.assertIn("&lt;script&gt;source&lt;/script&gt;", rendered)
         self.assertNotIn("<script>source</script>", rendered)
+        self.assertIn("Evidence method:", rendered)
+        self.assertIn("&lt;script&gt;method&lt;/script&gt;", rendered)
+        self.assertNotIn("<script>method</script>", rendered)
+        self.assertIn("Evidence scope: current system", rendered)
+        self.assertIn("Evidence limitations: not all user profiles", rendered)
 
 
 if __name__ == "__main__":
