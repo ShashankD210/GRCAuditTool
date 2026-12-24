@@ -30,7 +30,7 @@ import socket
 import subprocess
 import sys
 from reports.html import render_html
-from core.models import Check, FAIL, INFO, MANUAL, PASS, WARN
+from core.models import CONTROL_MAPPINGS, Check, FAIL, INFO, MANUAL, PASS, WARN
 from core.reporting import summarize_results
 from platforms.linux.ssh import root_login_ssh_check
 from platforms.linux.updates import pending_updates_check
