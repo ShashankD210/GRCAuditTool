@@ -8,6 +8,8 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 import grc_audit
 from platforms.macos.filevault import filevault_status_check
 from platforms.macos.firewall import firewall_status_check
+from platforms.macos.gatekeeper import gatekeeper_status_check
+from platforms.macos.sip import sip_status_check
 
 
 class MacOSFirewallModuleTests(unittest.TestCase):
@@ -106,8 +108,6 @@ class MacOSFileVaultModuleTests(unittest.TestCase):
 
 
 
-from platforms.macos.gatekeeper import gatekeeper_status_check
-from platforms.macos.sip import sip_status_check
 
 
 class MacOSGatekeeperModuleTests(unittest.TestCase):
