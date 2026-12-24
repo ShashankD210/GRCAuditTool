@@ -8,6 +8,7 @@ from core.models import FAIL, MANUAL, PASS, WARN
 from platforms.linux.updates import pending_updates_check
 from platforms.linux.auditd import auditd_status_check
 from platforms.linux.disk_encryption import root_filesystem_encryption_check
+from platforms.linux.firewall import firewall_status_check
 
 
 class LinuxPendingUpdateModuleTests(unittest.TestCase):
@@ -143,4 +144,48 @@ class LinuxDiskEncryptionModuleTests(unittest.TestCase):
             (0, "/dev/nvme0n1p2", ""),
             (0, "{not-json", ""),
         ])
+        self.assertEqual(result[0], MANUAL)
+
+
+class LinuxFirewallModuleTests(unittest.TestCase):
+    def check(self, available, result):
+        which = Mock(side_effect=lambda name: name in available)
+        run = Mock(return_value=result)
+        outcome = firewall_status_check(
+            which, run, manual=MANUAL, passed=PASS, failed=FAIL, warn=WARN
+        )
+        return run, outcome
+
+    def test_ufw_active(self):
+        run, result = self.check({"ufw"}, (0, "Status: active\\n", ""))
+        self.assertEqual(result[0], PASS)
+        run.assert_called_once_with(["ufw", "status"])
+
+    def test_ufw_inactive(self):
+        _, result = self.check({"ufw"}, (0, "Status: inactive\\n", ""))
+        self.assertEqual(result[0], FAIL)
+
+    def test_ufw_unrecognized_or_failed_is_manual(self):
+        _, result = self.check({"ufw"}, (1, "", "permission denied"))
+        self.assertEqual(result[0], MANUAL)
+
+    def test_firewalld_running(self):
+        run, result = self.check({"firewall-cmd"}, (0, "running\\n", ""))
+        self.assertEqual(result[0], PASS)
+        run.assert_called_once_with(["firewall-cmd", "--state"])
+
+    def test_firewalld_stopped(self):
+        _, result = self.check({"firewall-cmd"}, (0, "not running\\n", ""))
+        self.assertEqual(result[0], FAIL)
+
+    def test_firewalld_unknown_is_manual(self):
+        _, result = self.check({"firewall-cmd"}, (1, "", "dbus unavailable"))
+        self.assertEqual(result[0], MANUAL)
+
+    def test_permissive_empty_iptables_policy_warns(self):
+        _, result = self.check(set(), (0, "Chain INPUT (policy ACCEPT)\\n\\n", ""))
+        self.assertEqual(result[0], WARN)
+
+    def test_iptables_rules_or_unavailable_is_manual(self):
+        _, result = self.check(set(), (127, "", "iptables missing"))
         self.assertEqual(result[0], MANUAL)

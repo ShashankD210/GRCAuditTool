@@ -30,7 +30,7 @@ import socket
 import subprocess
 import sys
 from reports.html import render_html
-from core.models import CONTROL_MAPPINGS, Check, FAIL, INFO, MANUAL, PASS, WARN
+from core.models import CONTROL_MAPPINGS as CONTROL_MAPPINGS, Check, FAIL, INFO, MANUAL, PASS, WARN
 from core.reporting import summarize_results
 from platforms.linux.ssh import root_login_ssh_check
 from platforms.linux.updates import pending_updates_check
@@ -118,35 +118,16 @@ def c_open_ports_localhost():
 # --------------------------------------------------------------------------
 
 def linux_firewall():
-    if which("ufw"):
-        rc, out, _ = run(["ufw", "status"])
-        status = next(
-            (line.split(":", 1)[1].strip().lower()
-             for line in out.splitlines()
-             if line.strip().lower().startswith("status:")),
-            "",
-        )
-        if rc != 0:
-            return MANUAL, f"Could not determine UFW status (exit code {rc})."
-        if status == "active":
-            return PASS, "UFW firewall is active."
-        if status == "inactive":
-            return FAIL, "UFW is installed but not active."
-        return MANUAL, f"Unrecognized UFW status: {status or 'not reported'}."
+    """Check Linux firewall state through the platform-specific module."""
+    return firewall_status_check(
+        which,
+        run,
+        manual=MANUAL,
+        passed=PASS,
+        failed=FAIL,
+        warn=WARN,
+    )
 
-    if which("firewall-cmd"):
-        rc, out, _ = run(["firewall-cmd", "--state"])
-        state = out.strip().lower()
-        if rc == 0 and state == "running":
-            return PASS, "firewalld is running."
-        if state in ("not running", "stopped"):
-            return FAIL, "firewalld is installed but not running."
-        return MANUAL, f"Could not determine firewalld status (exit code {rc})."
-
-    rc, out, _ = run(["iptables", "-L", "-n"])
-    if rc == 0 and out.strip() and "Chain INPUT (policy ACCEPT)" in out and out.count("\n") <= 2:
-        return WARN, "No dedicated firewall manager (ufw/firewalld) found and iptables INPUT policy is ACCEPT with no rules."
-    return MANUAL, "No supported firewall manager (ufw/firewalld) detected. Verify iptables/nftables rules manually."
 def linux_disk_encryption():
     """Check LUKS evidence for the root filesystem through the Linux module."""
     return root_filesystem_encryption_check(
