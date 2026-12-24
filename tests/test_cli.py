@@ -70,6 +70,32 @@ class CliArgumentTests(unittest.TestCase):
             self.assertEqual(sum(name.endswith(".json") for name in files), 1)
             self.assertEqual(sum(name.endswith(".html") for name in files), 1)
 
+
+    def test_html_report_preserves_unicode_text(self):
+        report = {
+            "hostname": "hôte-東京",
+            "platform": "test",
+            "version": grc_audit.VERSION,
+            "generated_utc": "2026-01-01T00:00:00Z",
+            "score_percent": 100,
+            "assessment_coverage_percent": 100,
+            "status_counts": {"PASS": 1, "WARN": 0, "FAIL": 0, "INFO": 0, "MANUAL": 0},
+            "results": [{
+                "status": grc_audit.PASS,
+                "control_id": "TEST-UNICODE",
+                "title": "Café – 安全",
+                "category": "Sécurité",
+                "detail": "Prüfung bestanden – 東京",
+                "mappings": {},
+                "benchmark": {},
+                "evidence": {"source": "fixture", "captured_at_utc": "2026-01-01T00:00:00Z"},
+            }],
+        }
+        rendered = grc_audit.render_html(report)
+        self.assertIn("hôte-東京", rendered)
+        self.assertIn("Café – 安全", rendered)
+        self.assertIn("Prüfung bestanden – 東京", rendered)
+
     def test_output_path_that_is_a_file_exits_with_error(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             file_path = os.path.join(temp_dir, "not-a-directory")
