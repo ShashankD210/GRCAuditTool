@@ -23,7 +23,7 @@ The exact checks depend on the operating system and the evidence available to th
 | Encryption | LUKS backing for the root filesystem | BitLocker on enumerated fixed OS/data volumes | FileVault status |
 | Endpoint protection | — | Windows Defender | Gatekeeper and System Integrity Protection (SIP) |
 | Logging and auditing | auditd | — | — |
-| Patch management | Pending updates via supported package managers (apt/dnf/yum) | Recent hotfix history | Pending software updates |
+| Patch management | Pending updates via supported package managers (apt/dnf/yum) | Pending updates via Windows Update Agent | Pending software updates |
 | Access control | SSH root-login policy, password aging, sudo/wheel membership | Guest account, Administrators group, screen-lock settings | Guest account and screen-lock password |
 | System information | OS/host identification and audit privilege context | OS/host identification and audit privilege context | OS/host identification and audit privilege context |
 
