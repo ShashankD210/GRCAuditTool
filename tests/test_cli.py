@@ -92,10 +92,9 @@ class CliArgumentTests(unittest.TestCase):
             }],
         }
         with tempfile.TemporaryDirectory() as output_dir:
-            with patch.object(grc_audit, "build_results", return_value=report), \\
-                 patch.object(grc_audit, "print_banner"), \\
-                 contextlib.redirect_stdout(io.StringIO()):
-                grc_audit.main(["--out", output_dir])
+            with patch.object(grc_audit, "build_results", return_value=report), patch.object(grc_audit, "print_banner"):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    grc_audit.main(["--out", output_dir])
 
             html_files = [name for name in os.listdir(output_dir) if name.endswith(".html")]
             json_files = [name for name in os.listdir(output_dir) if name.endswith(".json")]
