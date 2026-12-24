@@ -40,6 +40,16 @@ class ReportEvidenceTraceabilityTests(unittest.TestCase):
 
     def test_macos_cis_checks_declare_scoped_provenance(self):
         self.assertTrue(grc_audit.MACOS_CIS_LEVEL1_CHECKS)
+        automated = next(
+            check for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS
+            if check.benchmark["evidence_source"].startswith("/usr/")
+        )
+        manual = next(
+            check for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS
+            if check.benchmark["evidence_source"].startswith("Manual review")
+        )
+        self.assertIn("Read-only execution", automated.benchmark["evidence_method"])
+        self.assertIn("Manual reviewer inspection", manual.benchmark["evidence_method"])
         for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS:
             with self.subTest(control_id=check.control_id):
                 self.assertTrue(check.benchmark.get("evidence_source"))
