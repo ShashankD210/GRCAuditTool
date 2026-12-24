@@ -444,7 +444,7 @@ def windows_cis_benchmark_metadata():
         "build": build,
         "recommendations_assessed": 14,
         "recommendations_automated": 12,
-        "recommendations_manual": 24,
+        "recommendations_manual": 2,
         "assessment_scope": "Twelve automated account-policy recommendations and two manual account-policy recommendations are assessed; other Level 1 recommendations are not assessed.",
         "compliance_claim": False,
     }
