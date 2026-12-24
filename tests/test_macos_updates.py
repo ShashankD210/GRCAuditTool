@@ -26,7 +26,7 @@ class MacOSSoftwareUpdateModuleTests(unittest.TestCase):
         self.assertEqual(calls, [(["/usr/sbin/softwareupdate", "-l"], {"timeout": 45})])
 
     def test_pending_updates_fail(self):
-        output = "Software Update found the following new or updated software:\\n* Label: macOS Tahoe Update"
+        output = "Software Update found the following new or updated software:\n* Label: macOS Tahoe Update"
         self.assertEqual(
             software_updates_installed(
                 lambda _command, **_kwargs: (0, output, ""),
