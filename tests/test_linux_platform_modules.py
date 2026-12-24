@@ -18,12 +18,12 @@ class LinuxPendingUpdateModuleTests(unittest.TestCase):
         )
 
     def test_apt_no_pending_updates(self):
-        _, run, result = self.check({"apt"}, (0, "Listing...\\n", ""))
+        _, run, result = self.check({"apt"}, (0, "Listing...\n", ""))
         self.assertEqual(result[0], PASS)
         run.assert_called_once_with(["apt", "list", "--upgradable"], timeout=20)
 
     def test_apt_pending_updates(self):
-        _, _, result = self.check({"apt"}, (0, "pkg/a 1 amd64 [upgradable from: 0]\\n", ""))
+        _, _, result = self.check({"apt"}, (0, "pkg/a 1 amd64 [upgradable from: 0]\n", ""))
         self.assertEqual(result[0], WARN)
         self.assertIn("1 apt package", result[1])
 
@@ -68,7 +68,7 @@ class LinuxAuditdModuleTests(unittest.TestCase):
         )
 
     def test_auditctl_enabled_is_pass_with_limited_scope(self):
-        _, run, result = self.check({"auditctl"}, (0, "enabled 1\\nbacklog 0", ""))
+        _, run, result = self.check({"auditctl"}, (0, "enabled 1\nbacklog 0", ""))
         self.assertEqual(result[0], PASS)
         self.assertIn("not verified", result[1])
         run.assert_called_once_with("auditctl -s")
@@ -86,7 +86,7 @@ class LinuxAuditdModuleTests(unittest.TestCase):
         self.assertEqual(result[0], MANUAL)
 
     def test_active_auditd_service_is_pass(self):
-        _, run, result = self.check(set(), (0, "active\\n", ""))
+        _, run, result = self.check(set(), (0, "active\n", ""))
         self.assertEqual(result[0], PASS)
         run.assert_called_once_with("systemctl is-active auditd")
 
