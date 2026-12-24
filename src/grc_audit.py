@@ -200,11 +200,51 @@ def linux_wheel_sudo_members():
 
 
 LINUX_CHECKS = [
-    Check("NET-01", "Host-based firewall is active", "Network Security", linux_firewall),
-    Check("ENC-01", "Root filesystem has a LUKS-backed block device", "Encryption", linux_disk_encryption),
-    Check("LOG-01", "Linux audit subsystem enabled", "Logging & Auditing", linux_auditd),
-    Check("PATCH-01", "OS package updates are current", "Patch Management", linux_updates_pending),
-    Check("ACC-06", "SSH root login restricted", "Access Control", linux_root_login_ssh),
+    Check(
+        "NET-01", "Host-based firewall is active", "Network Security", linux_firewall,
+        benchmark={
+            "evidence_source": "ufw status; firewall-cmd --state; iptables -L -n (fallback)",
+            "evidence_method": "Read-only native firewall-manager and iptables status queries",
+            "evidence_scope": "Detected host firewall manager state; iptables fallback inspects the IPv4 filter INPUT chain listing",
+            "evidence_limitations": "Does not validate the complete ruleset, nftables, IPv6, cloud/network firewalls, or policy appropriateness.",
+        },
+    ),
+    Check(
+        "ENC-01", "Root filesystem has a LUKS-backed block device", "Encryption", linux_disk_encryption,
+        benchmark={
+            "evidence_source": "findmnt -n -o SOURCE --target /; lsblk --inverse --json --output NAME,TYPE,FSTYPE",
+            "evidence_method": "Read-only root mount-source and block-device ancestry queries",
+            "evidence_scope": "LUKS ancestry of the root filesystem block device only",
+            "evidence_limitations": "Does not assess other mounted volumes, cryptographic parameters, key management, or encryption recovery controls.",
+        },
+    ),
+    Check(
+        "LOG-01", "Linux audit subsystem enabled", "Logging & Auditing", linux_auditd,
+        benchmark={
+            "evidence_source": "auditctl -s; systemctl is-active auditd (fallback)",
+            "evidence_method": "Read-only Linux Audit status or auditd service-state query",
+            "evidence_scope": "Audit subsystem enabled state or auditd service activity only",
+            "evidence_limitations": "Does not verify rule coverage, event collection quality, forwarding, monitoring, or retention.",
+        },
+    ),
+    Check(
+        "PATCH-01", "OS package updates are current", "Patch Management", linux_updates_pending,
+        benchmark={
+            "evidence_source": "apt list --upgradable; dnf check-update -q; yum check-update -q",
+            "evidence_method": "Read-only pending-update queries against the detected native package manager",
+            "evidence_scope": "Pending packages reported by configured repositories at scan time",
+            "evidence_limitations": "Does not establish repository metadata freshness, third-party application coverage, patch-age thresholds, deployment SLAs, or reboot completion.",
+        },
+    ),
+    Check(
+        "ACC-06", "SSH root login restricted", "Access Control", linux_root_login_ssh,
+        benchmark={
+            "evidence_source": "sshd -T -C user=root,host=localhost,addr=127.0.0.1",
+            "evidence_method": "Read-only effective sshd configuration query with a representative connection context",
+            "evidence_scope": "Effective PermitRootLogin value for root connecting from the localhost context",
+            "evidence_limitations": "Match rules may differ for other connection contexts; does not assess authorized keys, PAM, MFA, or every remote source.",
+        },
+    ),
     Check("ACC-07", "Password aging policy configured", "Access Control", linux_password_aging),
     Check("ACC-03", "Privileged group membership enumerated", "Access Control", linux_wheel_sudo_members),
 ]
