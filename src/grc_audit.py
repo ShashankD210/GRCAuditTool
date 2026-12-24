@@ -41,6 +41,7 @@ from platforms.linux.password_aging import password_aging_policy_check
 from platforms.linux.privileged_groups import privileged_group_membership_check
 from platforms.windows.firewall import windows_firewall_status_check
 from platforms.windows.defender import windows_defender_status_check
+from platforms.windows.updates import pending_windows_updates_check
 
 VERSION = "1.1.1"
 
@@ -248,43 +249,13 @@ def windows_defender():
     return windows_defender_status_check(
         _powershell, passed=PASS, failed=FAIL, info=INFO, manual=MANUAL
     )
+
+
 def windows_updates():
     """Query Windows Update Agent for applicable, non-hidden, uninstalled updates."""
-    command = r"""
-try {
-  $session = New-Object -ComObject Microsoft.Update.Session
-  $searcher = $session.CreateUpdateSearcher()
-  $result = $searcher.Search("IsInstalled=0 and IsHidden=0")
-  [pscustomobject]@{
-    result_code = [int]$result.ResultCode
-    count = [int]$result.Updates.Count
-    titles = @($result.Updates | Select-Object -First 10 -ExpandProperty Title)
-  } | ConvertTo-Json -Compress
-} catch {
-  Write-Error $_
-  exit 1
-}
-"""
-    rc, out, err = _powershell(command, timeout=60)
-    if rc != 0 or not out.strip():
-        return MANUAL, "Could not query Windows Update Agent for pending updates; check service, network, and permissions."
-    try:
-        data = json.loads(out)
-        if not isinstance(data, dict) or data.get("result_code") != 2:
-            return MANUAL, "Windows Update Agent did not complete its search successfully; pending-update status is unknown."
-        count = int(data.get("count"))
-        if count < 0:
-            raise ValueError("negative update count")
-        titles = [str(title) for title in data.get("titles", []) if str(title).strip()]
-    except (ValueError, TypeError, AttributeError):
-        return MANUAL, "Windows Update Agent returned malformed pending-update data."
-    if count == 0:
-        return PASS, "Windows Update Agent reports no applicable, non-hidden updates pending installation."
-    sample = "; ".join(titles[:5])
-    suffix = f" Examples: {sample}." if sample else ""
-    return WARN, f"Windows Update Agent reports {count} applicable update(s) pending installation.{suffix}"
-
-
+    return pending_windows_updates_check(
+        _powershell, passed=PASS, warning=WARN, manual=MANUAL
+    )
 def windows_guest_account():
     rc, out, _ = run("net user Guest")
     if rc == 0 and out:
