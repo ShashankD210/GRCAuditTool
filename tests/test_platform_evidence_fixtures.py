@@ -86,8 +86,9 @@ class MacOSEvidenceFixtureTests(unittest.TestCase):
 
     def test_gatekeeper_malformed_output_is_not_pass(self):
         with patch.object(grc_audit, "run", return_value=(0, "unexpected native response", "")):
-            status, _ = grc_audit.macos_gatekeeper()
-        self.assertEqual(status, grc_audit.FAIL)
+            status, detail = grc_audit.macos_gatekeeper()
+        self.assertEqual(status, grc_audit.MANUAL)
+        self.assertIn("unrecognized state", detail)
 
     def test_explicitly_disabled_gatekeeper_is_fail(self):
         with patch.object(grc_audit, "run", return_value=(0, "assessments disabled", "")):
