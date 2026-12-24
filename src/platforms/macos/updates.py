@@ -4,7 +4,7 @@
 def software_updates_installed(run, *, passed, failed, manual):
     """Inspect Apple's update listing without installing or changing updates."""
     rc, out, err = run(["/usr/sbin/softwareupdate", "-l"], timeout=45)
-    evidence = (out + "\\n" + err).lower()
+    evidence = (out + "\n" + err).lower()
     if rc != 0:
         return manual, "Could not query Apple's Software Update service; check network access and permissions."
     if "no new software available" in evidence or "no updates are available" in evidence:
