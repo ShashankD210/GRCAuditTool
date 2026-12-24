@@ -5,18 +5,18 @@ import html
 # --------------------------------------------------------------------------
 
 STATUS_COLOR = {
-    PASS: "#1e7e34",
-    WARN: "#8a6100",
-    FAIL: "#b02a2a",
-    INFO: "#2b5f8a",
-    MANUAL: "#5a5a5a",
+    "PASS": "#1e7e34",
+    "WARN": "#8a6100",
+    "FAIL": "#b02a2a",
+    "INFO": "#2b5f8a",
+    "MANUAL": "#5a5a5a",
 }
 STATUS_BG = {
-    PASS: "#e6f4ea",
-    WARN: "#fff6e0",
-    FAIL: "#fbe9e9",
-    INFO: "#e8f1f8",
-    MANUAL: "#eeeeee",
+    "PASS": "#e6f4ea",
+    "WARN": "#fff6e0",
+    "FAIL": "#fbe9e9",
+    "INFO": "#e8f1f8",
+    "MANUAL": "#eeeeee",
 }
 
 def render_html(report):
@@ -62,7 +62,7 @@ def render_html(report):
 
     legend = "".join(
         f'<span class="badge" style="color:{STATUS_COLOR[s]};background:{STATUS_BG[s]};border:1px solid {STATUS_COLOR[s]}33;margin-right:8px;">{s}</span>'
-        for s in (PASS, WARN, FAIL, INFO, MANUAL)
+        for s in ("PASS", "WARN", "FAIL", "INFO", "MANUAL")
     )
 
     return f"""<!DOCTYPE html>
