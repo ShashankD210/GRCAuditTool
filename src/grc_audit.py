@@ -257,24 +257,34 @@ def linux_updates_pending():
 
 
 def linux_root_login_ssh():
-    path = "/etc/ssh/sshd_config"
-    if not os.path.exists(path):
-        return INFO, "OpenSSH server config not found; SSH may not be installed."
-    try:
-        with open(path) as f:
-            content = f.read()
-        for line in content.splitlines():
-            s = line.strip()
-            if not s or s.startswith("#"):
-                continue
-            if s.lower().startswith("permitrootlogin"):
-                val = s.split()[1].lower() if len(s.split()) > 1 else ""
-                if val in ("no", "prohibit-password"):
-                    return PASS, f"SSH root login is restricted (PermitRootLogin {val})."
-                return FAIL, f"SSH root login is permitted (PermitRootLogin {val})."
-        return WARN, "PermitRootLogin is not explicitly set in sshd_config (distribution default applies)."
-    except PermissionError:
-        return MANUAL, "sshd_config exists but is not readable by the current user; re-run with elevated privileges to check."
+    """Evaluate sshd's effective settings for a representative root connection.
+
+    sshd -T expands Include directives and applies Match blocks.  The -C
+    context makes the result meaningful for a root login from localhost;
+    other source addresses/hosts may select different Match rules.
+    """
+    if not which("sshd"):
+        return INFO, "OpenSSH server binary not found; SSH server may not be installed."
+    rc, out, err = run(
+        ["sshd", "-T", "-C", "user=root,host=localhost,addr=127.0.0.1"],
+        timeout=15,
+    )
+    if rc != 0 or not out.strip():
+        reason = err or f"sshd -T exited with code {rc}"
+        return MANUAL, f"Could not evaluate effective SSH configuration ({reason}); verify with sshd -T using the actual connection context."
+    values = [
+        line.split(None, 1)[1].strip().lower()
+        for line in out.splitlines()
+        if line.strip().lower().startswith("permitrootlogin ")
+    ]
+    if len(values) != 1 or values[0] not in {"yes", "no", "prohibit-password", "forced-commands-only"}:
+        return MANUAL, "sshd -T did not return one recognized effective PermitRootLogin value."
+    value = values[0]
+    if value == "no":
+        return PASS, "Effective SSH configuration denies root login (PermitRootLogin no) for the evaluated localhost context."
+    if value == "prohibit-password":
+        return PASS, "Effective SSH configuration restricts root login to non-password authentication for the evaluated localhost context."
+    return FAIL, f"Effective SSH configuration permits root login ({value}) for the evaluated localhost context."
 
 
 def linux_password_aging():
@@ -360,22 +370,83 @@ def windows_bitlocker():
 
 
 def windows_defender():
-    rc, out, _ = _powershell("(Get-MpComputerStatus).AntivirusEnabled")
-    if rc == 0 and out.strip().lower() == "true":
-        return PASS, "Windows Defender real-time antivirus protection is enabled."
-    if rc == 0 and out.strip().lower() == "false":
-        return FAIL, "Windows Defender antivirus is disabled (or a third-party AV has taken over — verify)."
-    return MANUAL, "Could not query Windows Defender status (Get-MpComputerStatus unavailable)."
+    """Distinguish active third-party AV from Defender being unprotected."""
+    command = r"""
+$defender = $null
+try { $defender = Get-MpComputerStatus -ErrorAction Stop } catch {}
+$products = @()
+try {
+  $products = @(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct -ErrorAction Stop |
+    ForEach-Object {
+      $state = [int]$_.productState
+      $mode = ($state -shr 12) -band 0xF
+      [pscustomobject]@{name=$_.displayName; state=$mode}
+    })
+} catch {}
+[pscustomobject]@{
+  defender_enabled = if ($null -ne $defender) { [bool]$defender.AntivirusEnabled } else { $null }
+  third_party = @($products | Where-Object { $_.state -eq 6 } | ForEach-Object { $_.name })
+  third_party_unknown = @($products | Where-Object { $_.state -notin @(4,6) } | ForEach-Object { $_.name })
+} | ConvertTo-Json -Compress
+"""
+    rc, out, _ = _powershell(command, timeout=20)
+    if rc != 0 or not out.strip():
+        return MANUAL, "Could not query Defender and Windows Security Center antivirus inventory."
+    try:
+        data = json.loads(out)
+        if not isinstance(data, dict):
+            raise ValueError("unexpected response shape")
+        third_party = [str(name) for name in data.get("third_party", []) if str(name).strip()]
+        unknown = [str(name) for name in data.get("third_party_unknown", []) if str(name).strip()]
+        defender_enabled = data.get("defender_enabled")
+    except (ValueError, TypeError, AttributeError):
+        return MANUAL, "Antivirus inventory returned malformed data; verify Windows Security Center manually."
+    if defender_enabled is True:
+        return PASS, "Microsoft Defender antivirus protection is enabled."
+    if third_party:
+        return INFO, "Microsoft Defender is not active; Windows Security Center reports active third-party antivirus: " + ", ".join(third_party) + ". Verify its protection and update health."
+    if unknown:
+        return MANUAL, "Microsoft Defender is not confirmed active and third-party antivirus state is ambiguous for: " + ", ".join(unknown) + "."
+    if defender_enabled is False:
+        return FAIL, "Microsoft Defender antivirus is disabled and no active third-party antivirus was identified by Windows Security Center."
+    return MANUAL, "Could not establish whether Defender or a third-party antivirus product is providing protection."
 
 
 def windows_updates():
-    rc, out, _ = _powershell(
-        "(Get-HotFix | Sort-Object InstalledOn -Descending | Select-Object -First 1).InstalledOn",
-        timeout=25,
-    )
-    if rc == 0 and out.strip():
-        return INFO, f"Most recent installed hotfix date: {out.strip()}"
-    return MANUAL, "Could not query installed hotfix history (Get-HotFix)."
+    """Query Windows Update Agent for applicable, non-hidden, uninstalled updates."""
+    command = r"""
+try {
+  $session = New-Object -ComObject Microsoft.Update.Session
+  $searcher = $session.CreateUpdateSearcher()
+  $result = $searcher.Search("IsInstalled=0 and IsHidden=0")
+  [pscustomobject]@{
+    result_code = [int]$result.ResultCode
+    count = [int]$result.Updates.Count
+    titles = @($result.Updates | Select-Object -First 10 -ExpandProperty Title)
+  } | ConvertTo-Json -Compress
+} catch {
+  Write-Error $_
+  exit 1
+}
+"""
+    rc, out, err = _powershell(command, timeout=60)
+    if rc != 0 or not out.strip():
+        return MANUAL, "Could not query Windows Update Agent for pending updates; check service, network, and permissions."
+    try:
+        data = json.loads(out)
+        if not isinstance(data, dict) or data.get("result_code") != 2:
+            return MANUAL, "Windows Update Agent did not complete its search successfully; pending-update status is unknown."
+        count = int(data.get("count"))
+        if count < 0:
+            raise ValueError("negative update count")
+        titles = [str(title) for title in data.get("titles", []) if str(title).strip()]
+    except (ValueError, TypeError, AttributeError):
+        return MANUAL, "Windows Update Agent returned malformed pending-update data."
+    if count == 0:
+        return PASS, "Windows Update Agent reports no applicable, non-hidden updates pending installation."
+    sample = "; ".join(titles[:5])
+    suffix = f" Examples: {sample}." if sample else ""
+    return WARN, f"Windows Update Agent reports {count} applicable update(s) pending installation.{suffix}""
 
 
 def windows_guest_account():
