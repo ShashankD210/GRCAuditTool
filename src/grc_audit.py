@@ -44,6 +44,8 @@ from platforms.windows.defender import windows_defender_status_check
 from platforms.windows.updates import pending_windows_updates_check
 from platforms.macos.firewall import firewall_status_check as macos_firewall_status_check
 from platforms.macos.filevault import filevault_status_check as macos_filevault_status_check
+from platforms.macos.gatekeeper import gatekeeper_status_check
+from platforms.macos.sip import sip_status_check
 
 VERSION = "1.1.1"
 
@@ -728,27 +730,13 @@ def macos_filevault():
 
 
 def macos_gatekeeper():
-    rc, out, _ = run("spctl --status")
-    evidence = out.strip().lower()
-    if rc != 0 or not evidence:
-        return MANUAL, "Could not query Gatekeeper status."
-    if "assessments enabled" in evidence:
-        return PASS, "Gatekeeper is enabled (app assessments enforced)."
-    if "assessments disabled" in evidence:
-        return FAIL, "Gatekeeper is disabled."
-    return MANUAL, "Gatekeeper returned an unrecognized state; verify app assessment policy manually."
+    """Check Gatekeeper assessment enforcement through the platform module."""
+    return gatekeeper_status_check(run, passed=PASS, failed=FAIL, manual=MANUAL)
 
 
 def macos_sip():
-    rc, out, _ = run("csrutil status")
-    evidence = out.strip().lower()
-    if rc != 0 or not evidence:
-        return MANUAL, "Could not query System Integrity Protection status."
-    if "system integrity protection is enabled" in evidence:
-        return PASS, "System Integrity Protection (SIP) is enabled."
-    if "system integrity protection is disabled" in evidence:
-        return FAIL, "System Integrity Protection (SIP) is disabled."
-    return MANUAL, "SIP returned an unrecognized state; verify manually."
+    """Check System Integrity Protection through the platform module."""
+    return sip_status_check(run, passed=PASS, failed=FAIL, manual=MANUAL)
 
 
 def _macos_preference_bool(domain_path, key):
