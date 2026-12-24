@@ -9,7 +9,7 @@ import grc_audit
 
 class ReportEvidenceTraceabilityTests(unittest.TestCase):
     def test_linux_native_checks_declare_verified_evidence_provenance(self):
-        expected_controls = {"NET-01", "ENC-01", "LOG-01", "PATCH-01", "ACC-06"}
+        expected_controls = {"NET-01", "ENC-01", "LOG-01", "PATCH-01", "ACC-06", "ACC-07", "ACC-03"}
         checks = {
             check.control_id: check
             for check in grc_audit.LINUX_CHECKS
