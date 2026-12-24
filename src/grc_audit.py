@@ -30,7 +30,7 @@ import socket
 import subprocess
 import sys
 from reports.html import render_html
-from core.models import Check, CONTROL_MAPPINGS, FAIL, INFO, MANUAL, PASS, WARN
+from core.models import Check, FAIL, INFO, MANUAL, PASS, WARN
 from core.reporting import summarize_results
 
 VERSION = "1.1.1"
