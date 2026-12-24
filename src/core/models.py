@@ -35,6 +35,16 @@ class Check:
             status, detail = MANUAL, f"Check could not run; manual verification is required: {e}"
         if status not in (PASS, WARN, FAIL, INFO, MANUAL):
             status, detail = MANUAL, f"Check returned an unsupported status; manual verification is required: {status!r}"
+        evidence = {
+            "source": self.benchmark.get("evidence_source", "Check-specific native query; see evidence detail"),
+            "captured_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        }
+        # Optional provenance is emitted only when a check/profile explicitly
+        # supplies it; do not infer scope or limitations from a result status.
+        for metadata_key in ("evidence_method", "evidence_scope", "evidence_limitations"):
+            if self.benchmark.get(metadata_key):
+                evidence[metadata_key.removeprefix("evidence_")] = self.benchmark[metadata_key]
+
         return {
             "control_id": self.control_id,
             "title": self.title,
@@ -43,8 +53,5 @@ class Check:
             "detail": detail,
             "mappings": CONTROL_MAPPINGS.get(self.control_id, {}),
             "benchmark": self.benchmark,
-            "evidence": {
-                "source": self.benchmark.get("evidence_source", "Check-specific native query; see evidence detail"),
-                "captured_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-            },
+            "evidence": evidence,
         }
