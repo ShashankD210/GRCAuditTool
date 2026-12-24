@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import Mock
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
-from core.models import MANUAL, PASS, WARN
+from core.models import FAIL, MANUAL, PASS, WARN
 from platforms.linux.updates import pending_updates_check
 from platforms.linux.auditd import auditd_status_check
 from platforms.linux.disk_encryption import root_filesystem_encryption_check
