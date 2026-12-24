@@ -245,8 +245,24 @@ LINUX_CHECKS = [
             "evidence_limitations": "Match rules may differ for other connection contexts; does not assess authorized keys, PAM, MFA, or every remote source.",
         },
     ),
-    Check("ACC-07", "Password aging policy configured", "Access Control", linux_password_aging),
-    Check("ACC-03", "Privileged group membership enumerated", "Access Control", linux_wheel_sudo_members),
+    Check(
+        "ACC-07", "Password aging policy configured", "Access Control", linux_password_aging,
+        benchmark={
+            "evidence_source": "grep -E '^(PASS_MAX_DAYS|PASS_MIN_DAYS)' /etc/login.defs",
+            "evidence_method": "Read-only extraction of password-aging defaults from the system login.defs file",
+            "evidence_scope": "PASS_MAX_DAYS and PASS_MIN_DAYS defaults configured in /etc/login.defs",
+            "evidence_limitations": "Does not inspect per-account chage values, password-aging overrides, account lockout, or effective policy from other identity sources.",
+        },
+    ),
+    Check(
+        "ACC-03", "Privileged group membership enumerated", "Access Control", linux_wheel_sudo_members,
+        benchmark={
+            "evidence_source": "getent group sudo; getent group wheel",
+            "evidence_method": "Read-only lookup of sudo and wheel group records through the system Name Service Switch configuration",
+            "evidence_scope": "Members explicitly listed in the sudo and wheel group records returned by NSS",
+            "evidence_limitations": "Does not identify users with these groups as their primary GID, sudoers grants outside these groups, command-specific sudo rules, or authorization from other mechanisms.",
+        },
+    ),
 ]
 
 # --------------------------------------------------------------------------
