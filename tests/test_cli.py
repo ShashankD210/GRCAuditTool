@@ -91,10 +91,26 @@ class CliArgumentTests(unittest.TestCase):
                 "evidence": {"source": "fixture", "captured_at_utc": "2026-01-01T00:00:00Z"},
             }],
         }
-        rendered = grc_audit.render_html(report)
-        self.assertIn("hôte-東京", rendered)
-        self.assertIn("Café – 安全", rendered)
-        self.assertIn("Prüfung bestanden – 東京", rendered)
+        with tempfile.TemporaryDirectory() as output_dir:
+            with patch.object(grc_audit, "build_results", return_value=report), \\
+                 patch.object(grc_audit, "print_banner"), \\
+                 contextlib.redirect_stdout(io.StringIO()):
+                grc_audit.main(["--out", output_dir])
+
+            html_files = [name for name in os.listdir(output_dir) if name.endswith(".html")]
+            json_files = [name for name in os.listdir(output_dir) if name.endswith(".json")]
+            self.assertEqual(len(html_files), 1)
+            self.assertEqual(len(json_files), 1)
+            with open(os.path.join(output_dir, html_files[0]), encoding="utf-8") as stream:
+                rendered = stream.read()
+            with open(os.path.join(output_dir, json_files[0]), encoding="utf-8") as stream:
+                saved_json = json.load(stream)
+
+            self.assertIn("hôte-東京", rendered)
+            self.assertIn("Café – 安全", rendered)
+            self.assertIn("Prüfung bestanden – 東京", rendered)
+            self.assertEqual(saved_json["hostname"], "hôte-東京")
+            self.assertEqual(saved_json["results"][0]["title"], "Café – 安全")
 
     def test_output_path_that_is_a_file_exits_with_error(self):
         with tempfile.TemporaryDirectory() as temp_dir:
