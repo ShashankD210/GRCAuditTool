@@ -2036,21 +2036,21 @@ def main(argv=None):
     try:
         os.makedirs(out_dir, exist_ok=True)
     except OSError as exc:
-        parser.exit(2, f"error: cannot create output directory {out_dir!r}: {exc}\\n")
+        parser.exit(2, f"error: cannot create output directory {out_dir!r}: {exc}\n")
 
     report = build_results()
     print_banner(report)
 
     ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     json_path = os.path.join(out_dir, f"grc_audit_report_{ts}.json")
-    with open(json_path, "w", encoding="utf-8", newline="\\n") as f:
+    with open(json_path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(report, f, indent=2, ensure_ascii=False)
-        f.write("\\n")
+        f.write("\n")
     print(f"[+] JSON report written: {json_path}")
 
     if not args.json_only:
         html_path = os.path.join(out_dir, f"grc_audit_report_{ts}.html")
-        with open(html_path, "w", encoding="utf-8", newline="\\n") as f:
+        with open(html_path, "w", encoding="utf-8", newline="\n") as f:
             f.write(render_html(report))
         print(f"[+] HTML report written: {html_path}")
 
@@ -2061,7 +2061,7 @@ def main(argv=None):
 
     if getattr(sys, "frozen", False) and sys.stdin is not None and sys.stdin.isatty():
         try:
-            input("\\nPress Enter to exit...")
+            input("\nPress Enter to exit...")
         except (EOFError, KeyboardInterrupt):
             pass
 
