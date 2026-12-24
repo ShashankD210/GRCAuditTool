@@ -189,3 +189,35 @@ class LinuxFirewallModuleTests(unittest.TestCase):
     def test_iptables_rules_or_unavailable_is_manual(self):
         _, result = self.check(set(), (127, "", "iptables missing"))
         self.assertEqual(result[0], MANUAL)
+
+
+class LinuxPrivilegedGroupModuleTests(unittest.TestCase):
+    def check(self, results):
+        run = Mock(side_effect=results)
+        outcome = privileged_group_membership_check(run, info=INFO, manual=MANUAL)
+        return run, outcome
+
+    def test_reports_sudo_and_wheel_members(self):
+        run, result = self.check([
+            (0, "sudo:x:27:alice,bob\\n", ""),
+            (0, "wheel:x:10:carol\\n", ""),
+        ])
+        self.assertEqual(result[0], INFO)
+        self.assertIn("alice,bob", result[1])
+        self.assertIn("carol", result[1])
+        self.assertEqual(run.call_count, 2)
+
+    def test_empty_groups_are_reported_as_none_listed(self):
+        _, result = self.check([
+            (0, "sudo:x:27:\\n", ""),
+            (0, "wheel:x:10:\\n", ""),
+        ])
+        self.assertEqual(result[0], INFO)
+        self.assertIn("none listed", result[1])
+
+    def test_unavailable_groups_are_manual(self):
+        _, result = self.check([
+            (2, "", "not found"),
+            (2, "", "not found"),
+        ])
+        self.assertEqual(result[0], MANUAL)
