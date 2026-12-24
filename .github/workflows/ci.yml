@@ -36,7 +36,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'
         run: |
           coverage run --source=src -m unittest discover -s tests -v
-          coverage report -m
+          coverage report -m --fail-under=70
       - name: Run unit tests
         if: matrix.os != 'ubuntu-latest' || matrix.python-version != '3.13'
         run: python -m unittest discover -s tests -v
