@@ -906,38 +906,50 @@ def _macos_cis_level1_check(recommendation_id, title, func, evidence_source):
 
 def macos_firewall():
     rc, out, _ = run("/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate")
-    if rc == 0 and out:
-        if "enabled" in out.lower():
-            return PASS, "macOS Application Firewall is enabled."
+    evidence = out.strip().lower()
+    if rc != 0 or not evidence:
+        return MANUAL, "Could not query the macOS Application Firewall state."
+    if "state = 1" in evidence or "firewall is enabled" in evidence:
+        return PASS, "macOS Application Firewall is enabled."
+    if "state = 0" in evidence or "firewall is disabled" in evidence:
         return FAIL, "macOS Application Firewall is disabled."
-    return MANUAL, "Could not query the macOS Application Firewall state."
+    return MANUAL, "Application Firewall returned an unrecognized state; verify manually."
 
 
 def macos_filevault():
     rc, out, _ = run("fdesetup status")
-    if rc == 0 and out:
-        if "FileVault is On" in out:
-            return PASS, "FileVault disk encryption is On."
+    evidence = out.strip().lower()
+    if rc != 0 or not evidence:
+        return MANUAL, "Could not query FileVault status."
+    if "filevault is on" in evidence:
+        return PASS, "FileVault disk encryption is On."
+    if "filevault is off" in evidence:
         return FAIL, "FileVault disk encryption is Off."
-    return MANUAL, "Could not query FileVault status."
+    return MANUAL, "FileVault returned an unrecognized state; verify encryption manually."
 
 
 def macos_gatekeeper():
     rc, out, _ = run("spctl --status")
-    if rc == 0 and out:
-        if "assessments enabled" in out:
-            return PASS, "Gatekeeper is enabled (app assessments enforced)."
+    evidence = out.strip().lower()
+    if rc != 0 or not evidence:
+        return MANUAL, "Could not query Gatekeeper status."
+    if "assessments enabled" in evidence:
+        return PASS, "Gatekeeper is enabled (app assessments enforced)."
+    if "assessments disabled" in evidence:
         return FAIL, "Gatekeeper is disabled."
-    return MANUAL, "Could not query Gatekeeper status."
+    return MANUAL, "Gatekeeper returned an unrecognized state; verify app assessment policy manually."
 
 
 def macos_sip():
     rc, out, _ = run("csrutil status")
-    if rc == 0 and out:
-        if "enabled" in out.lower():
-            return PASS, "System Integrity Protection (SIP) is enabled."
+    evidence = out.strip().lower()
+    if rc != 0 or not evidence:
+        return MANUAL, "Could not query System Integrity Protection status."
+    if "system integrity protection is enabled" in evidence:
+        return PASS, "System Integrity Protection (SIP) is enabled."
+    if "system integrity protection is disabled" in evidence:
         return FAIL, "System Integrity Protection (SIP) is disabled."
-    return MANUAL, "Could not query System Integrity Protection status."
+    return MANUAL, "SIP returned an unrecognized state; verify manually."
 
 
 def _macos_preference_bool(domain_path, key):
