@@ -40,6 +40,7 @@ from platforms.linux.firewall import firewall_status_check
 from platforms.linux.password_aging import password_aging_policy_check
 from platforms.linux.privileged_groups import privileged_group_membership_check
 from platforms.windows.firewall import windows_firewall_status_check
+from platforms.windows.defender import windows_defender_status_check
 
 VERSION = "1.1.1"
 
@@ -244,47 +245,9 @@ def windows_bitlocker():
 
 def windows_defender():
     """Distinguish active third-party AV from Defender being unprotected."""
-    command = r"""
-$defender = $null
-try { $defender = Get-MpComputerStatus -ErrorAction Stop } catch {}
-$products = @()
-try {
-  $products = @(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct -ErrorAction Stop |
-    ForEach-Object {
-      $state = [int]$_.productState
-      $mode = ($state -shr 12) -band 0xF
-      [pscustomobject]@{name=$_.displayName; state=$mode}
-    })
-} catch {}
-[pscustomobject]@{
-  defender_enabled = if ($null -ne $defender) { [bool]$defender.AntivirusEnabled } else { $null }
-  third_party = @($products | Where-Object { $_.state -eq 6 } | ForEach-Object { $_.name })
-  third_party_unknown = @($products | Where-Object { $_.state -notin @(4,6) } | ForEach-Object { $_.name })
-} | ConvertTo-Json -Compress
-"""
-    rc, out, _ = _powershell(command, timeout=20)
-    if rc != 0 or not out.strip():
-        return MANUAL, "Could not query Defender and Windows Security Center antivirus inventory."
-    try:
-        data = json.loads(out)
-        if not isinstance(data, dict):
-            raise ValueError("unexpected response shape")
-        third_party = [str(name) for name in data.get("third_party", []) if str(name).strip()]
-        unknown = [str(name) for name in data.get("third_party_unknown", []) if str(name).strip()]
-        defender_enabled = data.get("defender_enabled")
-    except (ValueError, TypeError, AttributeError):
-        return MANUAL, "Antivirus inventory returned malformed data; verify Windows Security Center manually."
-    if defender_enabled is True:
-        return PASS, "Microsoft Defender antivirus protection is enabled."
-    if third_party:
-        return INFO, "Microsoft Defender is not active; Windows Security Center reports active third-party antivirus: " + ", ".join(third_party) + ". Verify its protection and update health."
-    if unknown:
-        return MANUAL, "Microsoft Defender is not confirmed active and third-party antivirus state is ambiguous for: " + ", ".join(unknown) + "."
-    if defender_enabled is False:
-        return FAIL, "Microsoft Defender antivirus is disabled and no active third-party antivirus was identified by Windows Security Center."
-    return MANUAL, "Could not establish whether Defender or a third-party antivirus product is providing protection."
-
-
+    return windows_defender_status_check(
+        _powershell, passed=PASS, failed=FAIL, info=INFO, manual=MANUAL
+    )
 def windows_updates():
     """Query Windows Update Agent for applicable, non-hidden, uninstalled updates."""
     command = r"""
