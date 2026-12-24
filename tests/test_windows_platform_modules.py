@@ -5,8 +5,9 @@ from unittest.mock import Mock
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
 
-from core.models import FAIL, MANUAL, PASS
+from core.models import FAIL, INFO, MANUAL, PASS
 from platforms.windows.firewall import windows_firewall_status_check
+from platforms.windows.defender import windows_defender_status_check
 
 
 class WindowsFirewallModuleTests(unittest.TestCase):
@@ -44,6 +45,51 @@ class WindowsFirewallModuleTests(unittest.TestCase):
 
     def test_empty_output_is_manual(self):
         _, result = self.check((0, "", ""))
+        self.assertEqual(result[0], MANUAL)
+
+
+class WindowsDefenderModuleTests(unittest.TestCase):
+    def check(self, payload, rc=0, output=None):
+        response = output if output is not None else __import__("json").dumps(payload)
+        powershell = Mock(return_value=(rc, response, ""))
+        result = windows_defender_status_check(
+            powershell, passed=PASS, failed=FAIL, info=INFO, manual=MANUAL
+        )
+        powershell.assert_called_once()
+        self.assertEqual(powershell.call_args.kwargs, {"timeout": 20})
+        return result
+
+    def test_defender_enabled_passes(self):
+        result = self.check({"defender_enabled": True, "third_party": [], "third_party_unknown": []})
+        self.assertEqual(result[0], PASS)
+
+    def test_active_third_party_antivirus_is_informational(self):
+        result = self.check({"defender_enabled": False, "third_party": ["Example AV"], "third_party_unknown": []})
+        self.assertEqual(result[0], INFO)
+        self.assertIn("Example AV", result[1])
+
+    def test_disabled_defender_without_third_party_fails(self):
+        result = self.check({"defender_enabled": False, "third_party": [], "third_party_unknown": []})
+        self.assertEqual(result[0], FAIL)
+
+    def test_ambiguous_third_party_state_is_manual(self):
+        result = self.check({"defender_enabled": None, "third_party": [], "third_party_unknown": ["Unknown AV"]})
+        self.assertEqual(result[0], MANUAL)
+
+    def test_unknown_protection_provider_is_manual(self):
+        result = self.check({"defender_enabled": None, "third_party": [], "third_party_unknown": []})
+        self.assertEqual(result[0], MANUAL)
+
+    def test_command_failure_is_manual(self):
+        result = self.check({}, rc=1, output="")
+        self.assertEqual(result[0], MANUAL)
+
+    def test_malformed_json_is_manual(self):
+        result = self.check({}, output="{not-json")
+        self.assertEqual(result[0], MANUAL)
+
+    def test_non_object_json_is_manual(self):
+        result = self.check({}, output="[]")
         self.assertEqual(result[0], MANUAL)
 
 
