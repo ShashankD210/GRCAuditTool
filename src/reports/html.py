@@ -50,7 +50,9 @@ def render_html(report):
               <td class="mono">{html.escape(r['control_id'])}</td>
               <td>{html.escape(r['title'])}</td>
               <td><span class="badge" style="color:{color};background:{bg};border:1px solid {color}33;">{r['status']}</span></td>
-              <td>{html.escape(r['detail'])}<br><small>Evidence source: {html.escape(str(r.get('evidence', {}).get('source', 'not recorded')))}; captured: {html.escape(str(r.get('evidence', {}).get('captured_at_utc', 'not recorded')))}</small></td>
+              <td>{html.escape(r['detail'])}<br><small>Evidence source: {html.escape(str(r.get('evidence', {}).get('source', 'not recorded')))}; captured: {html.escape(str(r.get('evidence', {}).get('captured_at_utc', 'not recorded')))}
+                {''.join(f'; {html.escape(label)}: {html.escape(str(r.get("evidence", {}).get(key)))}' for key, label in (("method", "method"), ("scope", "scope"), ("limitations", "limitations")) if r.get("evidence", {}).get(key))}
+              </small></td>
               <td><span class="badge">{html.escape(mapping_status)}</span><br>{html.escape(mapping_detail)}</td>
             </tr>"""
         sections += f"""
