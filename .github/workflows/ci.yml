@@ -11,7 +11,9 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Preserve in-flight validation runs; newer commits must not cancel the only
+  # full cross-platform result for an earlier commit.
+  cancel-in-progress: false
 
 jobs:
   tests:
