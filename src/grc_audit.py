@@ -551,7 +551,10 @@ def _windows_cis_benchmark_check(recommendation_id, title, setting, requirement,
             "benchmark_family": "Microsoft Windows 11",
             "profile": "Level 1",
             "recommendation_id": recommendation_id,
-            "evidence_source": "secedit effective local security policy export / SAM policy registry",
+            "evidence_source": "secedit.exe /export /cfg (SECURITYPOLICY); SAM policy registry values",
+            "evidence_method": "Read-only export of effective local security policy plus targeted registry reads for settings not included in the secedit export",
+            "evidence_scope": "The specific password and account-lockout values named by each recommendation in the local effective policy snapshot",
+            "evidence_limitations": "Does not independently resolve domain Group Policy precedence, all security templates, per-user rights assignments, or unrelated CIS recommendations.",
         },
     )
 
@@ -567,7 +570,10 @@ def _windows_server_2022_cis_check(recommendation_id, title, setting, requiremen
             "benchmark_family": "Microsoft Windows Server 2022",
             "profile": profile,
             "recommendation_id": recommendation_id,
-            "evidence_source": "secedit effective local security policy export / SAM policy registry",
+            "evidence_source": "secedit.exe /export /cfg (SECURITYPOLICY); SAM policy registry values",
+            "evidence_method": "Read-only export of effective local security policy plus targeted registry reads for settings not included in the secedit export",
+            "evidence_scope": "The specific password and account-lockout values named by each recommendation in the local effective policy snapshot",
+            "evidence_limitations": "Does not independently resolve domain Group Policy precedence, all security templates, per-user rights assignments, or unrelated CIS recommendations.",
         },
     )
 
@@ -694,13 +700,69 @@ WINDOWS_CIS_LEVEL1_ACCOUNT_POLICY_CHECKS = [
 
 
 WINDOWS_CHECKS = [
-    Check("NET-01", "Windows Firewall enabled on all profiles", "Network Security", windows_firewall),
-    Check("ENC-01", "BitLocker disk encryption enabled", "Encryption", windows_bitlocker),
-    Check("EPP-01", "Windows Defender antivirus enabled", "Endpoint Protection", windows_defender),
-    Check("PATCH-01", "Recent OS update history available", "Patch Management", windows_updates),
-    Check("ACC-05", "Built-in Guest account disabled", "Access Control", windows_guest_account),
-    Check("ACC-03", "Local Administrators group enumerated", "Access Control", windows_admin_group),
-    Check("ACC-04", "Current-user screen-lock timeout value", "Access Control", windows_screen_lock),
+    Check(
+        "NET-01", "Windows Firewall enabled on all profiles", "Network Security", windows_firewall,
+        benchmark={
+            "evidence_source": "netsh advfirewall show allprofiles state",
+            "evidence_method": "Read-only query of Windows Defender Firewall profile states",
+            "evidence_scope": "Reported Domain, Private, and Public profile state on the local host",
+            "evidence_limitations": "Does not inspect individual firewall rules, effective Group Policy provenance, third-party network controls, or remote network firewalls.",
+        },
+    ),
+    Check(
+        "ENC-01", "BitLocker disk encryption enabled", "Encryption", windows_bitlocker,
+        benchmark={
+            "evidence_source": "Get-BitLockerVolume (OperatingSystem and FixedData volumes)",
+            "evidence_method": "Read-only BitLocker cmdlet inventory of volume encryption and protection status",
+            "evidence_scope": "Fixed operating-system and data volumes returned by the local BitLocker provider",
+            "evidence_limitations": "Does not validate recovery-key escrow, key rotation, algorithm strength, removable media, or volumes omitted by the provider.",
+        },
+    ),
+    Check(
+        "EPP-01", "Windows Defender antivirus enabled", "Endpoint Protection", windows_defender,
+        benchmark={
+            "evidence_source": "Get-MpComputerStatus; Get-CimInstance root/SecurityCenter2:AntiVirusProduct",
+            "evidence_method": "Read-only Defender health query and Windows Security Center antivirus-provider inventory",
+            "evidence_scope": "Defender AntivirusEnabled state and registered third-party antivirus provider state",
+            "evidence_limitations": "Does not validate signature freshness, real-time protection details, tamper protection, EDR health, or provider coverage outside Security Center registration.",
+        },
+    ),
+    Check(
+        "PATCH-01", "Recent OS update history available", "Patch Management", windows_updates,
+        benchmark={
+            "evidence_source": "Microsoft.Update.Session / IUpdateSearcher.Search(IsInstalled=0 and IsHidden=0)",
+            "evidence_method": "Read-only Windows Update Agent search for applicable, non-hidden, uninstalled updates",
+            "evidence_scope": "Applicable update records returned by Windows Update Agent at scan time",
+            "evidence_limitations": "Does not assess update age, deployment deadlines, third-party application patches, WSUS approval intent, or reboot completion.",
+        },
+    ),
+    Check(
+        "ACC-05", "Built-in Guest account disabled", "Access Control", windows_guest_account,
+        benchmark={
+            "evidence_source": "net user Guest",
+            "evidence_method": "Read-only query of the built-in local Guest account status",
+            "evidence_scope": "Account-active state reported for the local Guest account",
+            "evidence_limitations": "Does not assess renamed accounts, domain guest identities, other local accounts, or effective remote logon rights.",
+        },
+    ),
+    Check(
+        "ACC-03", "Local Administrators group enumerated", "Access Control", windows_admin_group,
+        benchmark={
+            "evidence_source": "net localgroup administrators",
+            "evidence_method": "Read-only enumeration of the local Administrators group",
+            "evidence_scope": "Members returned by the local group query",
+            "evidence_limitations": "Does not expand nested domain groups, resolve all effective administrative privileges, or inspect other privileged groups and delegated rights.",
+        },
+    ),
+    Check(
+        "ACC-04", "Current-user screen-lock timeout value", "Access Control", windows_screen_lock,
+        benchmark={
+            "evidence_source": "reg query HKCU\\Control Panel\\Desktop /v ScreenSaveTimeOut",
+            "evidence_method": "Read-only registry query of the current user's screen-saver timeout value",
+            "evidence_scope": "ScreenSaveTimeOut value in the HKCU profile of the account running the audit",
+            "evidence_limitations": "Does not assess other users, screen-saver activation, password-on-resume enforcement, dynamic lock, or managed policy precedence.",
+        },
+    ),
 ]
 
 # --------------------------------------------------------------------------
