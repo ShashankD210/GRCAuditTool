@@ -33,6 +33,7 @@ from reports.html import render_html
 from core.models import Check, FAIL, INFO, MANUAL, PASS, WARN
 from core.reporting import summarize_results
 from platforms.linux.ssh import root_login_ssh_check
+from platforms.linux.updates import pending_updates_check
 
 VERSION = "1.1.1"
 
@@ -184,29 +185,14 @@ def linux_auditd():
 
 
 def linux_updates_pending():
-    if which("apt"):
-        rc, out, _ = run(["apt", "list", "--upgradable"], timeout=20)
-        if rc != 0:
-            return MANUAL, f"Could not determine apt update status (exit code {rc}); repository metadata or permissions may have failed."
-        count = len([line for line in out.splitlines() if line.strip() and not line.startswith("Listing...")])
-        if count == 0:
-            return PASS, "No pending apt package upgrades."
-        return WARN, f"{count} apt package(s) have pending upgrades."
-    if which("dnf"):
-        rc, out, _ = run("dnf check-update -q", timeout=30)
-        if rc == 100:
-            return WARN, "Pending dnf updates detected."
-        if rc == 0:
-            return PASS, "No pending dnf updates detected."
-        return MANUAL, f"Could not determine dnf update status (exit code {rc}); repo metadata refresh may have failed or timed out."
-    if which("yum"):
-        rc, out, _ = run("yum check-update -q", timeout=30)
-        if rc == 100:
-            return WARN, "Pending yum updates detected."
-        if rc == 0:
-            return PASS, "No pending yum updates detected."
-        return MANUAL, f"Could not determine yum update status (exit code {rc}); repo metadata refresh may have failed or timed out."
-    return MANUAL, "No supported package manager (apt/dnf/yum) detected for patch-status check."
+    """Check package update availability using the platform-specific module."""
+    return pending_updates_check(
+        which,
+        run,
+        manual=MANUAL,
+        passed=PASS,
+        warn=WARN,
+    )
 
 
 def linux_root_login_ssh():
