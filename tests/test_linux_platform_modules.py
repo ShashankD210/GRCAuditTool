@@ -6,6 +6,7 @@ from unittest.mock import Mock
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
 from core.models import MANUAL, PASS, WARN
 from platforms.linux.updates import pending_updates_check
+from platforms.linux.auditd import auditd_status_check
 
 
 class LinuxPendingUpdateModuleTests(unittest.TestCase):
@@ -56,3 +57,43 @@ class LinuxPendingUpdateModuleTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LinuxAuditdModuleTests(unittest.TestCase):
+    def check(self, available, result):
+        which = Mock(side_effect=lambda name: name in available)
+        run = Mock(return_value=result)
+        return which, run, auditd_status_check(
+            which, run, manual=MANUAL, passed=PASS, warn=WARN, failed=FAIL
+        )
+
+    def test_auditctl_enabled_is_pass_with_limited_scope(self):
+        _, run, result = self.check({"auditctl"}, (0, "enabled 1\\nbacklog 0", ""))
+        self.assertEqual(result[0], PASS)
+        self.assertIn("not verified", result[1])
+        run.assert_called_once_with("auditctl -s")
+
+    def test_auditctl_disabled_is_warn(self):
+        _, _, result = self.check({"auditctl"}, (0, "enabled 0", ""))
+        self.assertEqual(result[0], WARN)
+
+    def test_auditctl_error_is_manual(self):
+        _, _, result = self.check({"auditctl"}, (1, "", "permission denied"))
+        self.assertEqual(result[0], MANUAL)
+
+    def test_unrecognized_auditctl_output_is_manual(self):
+        _, _, result = self.check({"auditctl"}, (0, "backlog 0", ""))
+        self.assertEqual(result[0], MANUAL)
+
+    def test_active_auditd_service_is_pass(self):
+        _, run, result = self.check(set(), (0, "active\\n", ""))
+        self.assertEqual(result[0], PASS)
+        run.assert_called_once_with("systemctl is-active auditd")
+
+    def test_inactive_auditd_service_is_failure(self):
+        _, _, result = self.check(set(), (3, "inactive", ""))
+        self.assertEqual(result[0], FAIL)
+
+    def test_unknown_service_state_is_manual(self):
+        _, _, result = self.check(set(), (4, "unknown", ""))
+        self.assertEqual(result[0], MANUAL)
