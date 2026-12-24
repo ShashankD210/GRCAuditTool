@@ -89,6 +89,11 @@ class MacOSEvidenceFixtureTests(unittest.TestCase):
             status, _ = grc_audit.macos_gatekeeper()
         self.assertEqual(status, grc_audit.FAIL)
 
+    def test_explicitly_disabled_gatekeeper_is_fail(self):
+        with patch.object(grc_audit, "run", return_value=(0, "assessments disabled", "")):
+            status, _ = grc_audit.macos_gatekeeper()
+        self.assertEqual(status, grc_audit.FAIL)
+
     def test_managed_preference_permission_failure_is_manual(self):
         with patch.object(grc_audit, "run", return_value=(1, "", "permission denied")):
             status, _ = grc_audit._macos_preference_bool("/Library/Preferences/example", "ExampleEnabled")
