@@ -30,7 +30,7 @@ A `.github/CODEOWNERS` file is added in this change to route review of workflow,
 
 ## Code and secret scanning
 
-- [ ] Confirm the committed CodeQL workflow completes successfully for Python and GitHub Actions, then require its status checks in the main-branch ruleset.
+- [ ] Keep GitHub CodeQL default setup enabled for Python and GitHub Actions, and require its generated code-scanning status checks where GitHub exposes them. Do not enable an advanced CodeQL workflow at the same time: GitHub rejects advanced SARIF uploads while default setup is enabled. If switching to advanced setup later, disable default setup first and verify the workflow end-to-end.
 - [ ] In **Settings → Code security and analysis**, enable the dependency graph, Dependabot alerts, and Dependabot security updates where available.
 - [ ] Enable secret scanning and push protection where available for this repository/plan.
 - [ ] Review alerts and rotate any credential that may have been committed; removing a secret from the current tree does not revoke it.
@@ -50,6 +50,10 @@ An Environment name in a workflow does not enforce approval until its protection
 
 Do not create a version tag while any required setting above or any item in [RELEASE-CHECKLIST.md](RELEASE-CHECKLIST.md) remains incomplete. No workflow or documentation change substitutes for the owner's review of repository-level controls.
 
+
+## Automation and CodeQL configuration
+
+GitHub CodeQL default setup is already enabled for this repository. The separate advanced CodeQL workflow was removed because GitHub rejects its SARIF uploads while default setup is active. Keep one configuration mode enabled at a time.
 
 ## Automation added in this change
 

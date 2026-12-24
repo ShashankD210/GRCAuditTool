@@ -398,7 +398,7 @@ try {
         return PASS, "Windows Update Agent reports no applicable, non-hidden updates pending installation."
     sample = "; ".join(titles[:5])
     suffix = f" Examples: {sample}." if sample else ""
-    return WARN, f"Windows Update Agent reports {count} applicable update(s) pending installation.{suffix}""
+    return WARN, f"Windows Update Agent reports {count} applicable update(s) pending installation.{suffix}"
 
 
 def windows_guest_account():
