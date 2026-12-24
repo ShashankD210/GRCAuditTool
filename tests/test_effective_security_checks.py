@@ -14,7 +14,7 @@ class EffectiveSshConfigurationTests(unittest.TestCase):
     def test_sshd_effective_no_is_pass_and_uses_connection_context(self, mocked_run, _which):
         status, detail = grc_audit.linux_root_login_ssh()
         self.assertEqual(status, grc_audit.PASS)
-        self.assertIn("effective SSH", detail)
+        self.assertIn("effective SSH", detail.lower())
         self.assertEqual(
             mocked_run.call_args.args[0],
             ["sshd", "-T", "-C", "user=root,host=localhost,addr=127.0.0.1"],
