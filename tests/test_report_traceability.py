@@ -38,6 +38,15 @@ class ReportEvidenceTraceabilityTests(unittest.TestCase):
                 self.assertTrue(check.benchmark.get("evidence_scope"))
                 self.assertTrue(check.benchmark.get("evidence_limitations"))
 
+    def test_macos_cis_checks_declare_scoped_provenance(self):
+        self.assertTrue(grc_audit.MACOS_CIS_LEVEL1_CHECKS)
+        for check in grc_audit.MACOS_CIS_LEVEL1_CHECKS:
+            with self.subTest(control_id=check.control_id):
+                self.assertTrue(check.benchmark.get("evidence_source"))
+                self.assertTrue(check.benchmark.get("evidence_method"))
+                self.assertTrue(check.benchmark.get("evidence_scope"))
+                self.assertTrue(check.benchmark.get("evidence_limitations"))
+
     def test_windows_cis_policy_helpers_declare_scoped_provenance(self):
         checks = (
             grc_audit.WINDOWS_CIS_LEVEL1_ACCOUNT_POLICY_CHECKS
