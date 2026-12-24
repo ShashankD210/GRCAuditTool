@@ -36,6 +36,8 @@ from platforms.linux.ssh import root_login_ssh_check
 from platforms.linux.updates import pending_updates_check
 from platforms.linux.auditd import auditd_status_check
 from platforms.linux.disk_encryption import root_filesystem_encryption_check
+from platforms.linux.firewall import firewall_status_check
+from platforms.linux.password_aging import password_aging_policy_check
 from platforms.linux.privileged_groups import privileged_group_membership_check
 
 VERSION = "1.1.1"
