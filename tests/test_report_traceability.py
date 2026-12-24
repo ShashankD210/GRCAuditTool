@@ -8,6 +8,21 @@ import grc_audit
 
 
 class ReportEvidenceTraceabilityTests(unittest.TestCase):
+    def test_linux_native_checks_declare_verified_evidence_provenance(self):
+        expected_controls = {"NET-01", "ENC-01", "LOG-01", "PATCH-01", "ACC-06"}
+        checks = {
+            check.control_id: check
+            for check in grc_audit.LINUX_CHECKS
+            if check.control_id in expected_controls
+        }
+        self.assertEqual(set(checks), expected_controls)
+        for control_id, check in checks.items():
+            with self.subTest(control_id=control_id):
+                self.assertTrue(check.benchmark.get("evidence_source"))
+                self.assertTrue(check.benchmark.get("evidence_method"))
+                self.assertTrue(check.benchmark.get("evidence_scope"))
+                self.assertTrue(check.benchmark.get("evidence_limitations"))
+
     def test_check_result_contains_timestamped_evidence_source(self):
         check = grc_audit.Check(
             "TRACE-01", "Traceable check", "Tests",
