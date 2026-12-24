@@ -174,10 +174,8 @@ def linux_root_login_ssh():
 
 
 def linux_password_aging():
-    rc, out, _ = run("grep -E '^(PASS_MAX_DAYS|PASS_MIN_DAYS)' /etc/login.defs")
-    if rc == 0 and out:
-        return INFO, out.replace("\n", "; ")
-    return MANUAL, "Could not read password aging policy from /etc/login.defs."
+    """Inspect Linux password aging defaults through the platform module."""
+    return password_aging_policy_check(run, info=INFO, manual=MANUAL)
 
 
 def linux_wheel_sudo_members():
