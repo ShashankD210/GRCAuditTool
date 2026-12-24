@@ -67,3 +67,30 @@ These files prepare the repository for stronger review and dependency hygiene,
 but they do not enable repository settings such as required reviews, required
 status checks, secret scanning, push protection, or release-environment
 approvals. Those settings still require owner action in GitHub Settings.
+
+## Recommended required status-check contexts
+
+After a successful run on the current workflow revision, configure the `main` ruleset to require the following checks. GitHub displays check contexts in the ruleset editor; select the exact matching names from a completed run rather than typing guessed variants.
+
+**CI workflow (`.github/workflows/ci.yml`):**
+
+- `Unit tests (ubuntu-latest, Python 3.10)`
+- `Unit tests (ubuntu-latest, Python 3.13)`
+- `Unit tests (windows-latest, Python 3.10)`
+- `Unit tests (windows-latest, Python 3.13)`
+- `Unit tests (macos-latest, Python 3.10)`
+- `Unit tests (macos-latest, Python 3.13)`
+- `Build executable (ubuntu-latest)`
+- `Build executable (windows-latest)`
+- `Build executable (macos-latest)`
+- `Windows Server 2022 profile safety smoke test`
+- `Lint GitHub Actions workflows`
+
+**GitHub CodeQL default setup:**
+
+- `Analyze (python)`
+- `Analyze (actions)`
+
+Require all of these checks for changes to `main` so that a green Linux/Windows subset cannot stand in for missing macOS validation. If GitHub presents a different context name after a workflow or CodeQL configuration change, verify that check's identity and purpose in a successful run before replacing the configured context. Do not mark a queued or absent check as successful.
+
+The GitHub Actions workflow can be pending before jobs are assigned. A missing job list is not a passing result; wait for the run to complete and confirm each required context is reported successful before treating the commit as validated.
