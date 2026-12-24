@@ -105,5 +105,44 @@ class MacOSFileVaultModuleTests(unittest.TestCase):
             self.assertEqual(grc_audit.macos_filevault()[0], grc_audit.PASS)
 
 
+
+from platforms.macos.gatekeeper import gatekeeper_status_check
+from platforms.macos.sip import sip_status_check
+
+
+class MacOSGatekeeperModuleTests(unittest.TestCase):
+    def test_enabled_assessments_pass(self):
+        self.assertEqual(gatekeeper_status_check(lambda command: (0, "assessments enabled", ""), passed="PASS", failed="FAIL", manual="MANUAL")[0], "PASS")
+
+    def test_disabled_assessments_fail(self):
+        self.assertEqual(gatekeeper_status_check(lambda command: (0, "assessments disabled", ""), passed="PASS", failed="FAIL", manual="MANUAL")[0], "FAIL")
+
+    def test_failure_empty_and_unknown_are_manual(self):
+        for response in ((1, "", "error"), (0, "", ""), (0, "unknown", "")):
+            with self.subTest(response=response):
+                self.assertEqual(gatekeeper_status_check(lambda command, result=response: result, passed="PASS", failed="FAIL", manual="MANUAL")[0], "MANUAL")
+
+    def test_legacy_wrapper_delegates(self):
+        with patch.object(grc_audit, "run", return_value=(0, "assessments enabled", "")):
+            self.assertEqual(grc_audit.macos_gatekeeper()[0], grc_audit.PASS)
+
+
+class MacOSSIPModuleTests(unittest.TestCase):
+    def test_enabled_sip_passes(self):
+        self.assertEqual(sip_status_check(lambda command: (0, "System Integrity Protection status: enabled.", ""), passed="PASS", failed="FAIL", manual="MANUAL")[0], "PASS")
+
+    def test_disabled_sip_fails(self):
+        self.assertEqual(sip_status_check(lambda command: (0, "System Integrity Protection status: disabled.", ""), passed="PASS", failed="FAIL", manual="MANUAL")[0], "FAIL")
+
+    def test_failure_empty_and_unknown_are_manual(self):
+        for response in ((1, "", "error"), (0, "", ""), (0, "unknown", "")):
+            with self.subTest(response=response):
+                self.assertEqual(sip_status_check(lambda command, result=response: result, passed="PASS", failed="FAIL", manual="MANUAL")[0], "MANUAL")
+
+    def test_legacy_wrapper_delegates(self):
+        with patch.object(grc_audit, "run", return_value=(0, "System Integrity Protection status: enabled.", "")):
+            self.assertEqual(grc_audit.macos_sip()[0], grc_audit.PASS)
+
+
 if __name__ == "__main__":
     unittest.main()
