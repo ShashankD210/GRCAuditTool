@@ -249,6 +249,8 @@ def windows_defender():
     return windows_defender_status_check(
         _powershell, passed=PASS, failed=FAIL, info=INFO, manual=MANUAL
     )
+
+
 def windows_updates():
     """Query Windows Update Agent for applicable, non-hidden, uninstalled updates."""
     return pending_windows_updates_check(
