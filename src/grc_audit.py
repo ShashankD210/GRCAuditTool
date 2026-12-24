@@ -36,6 +36,7 @@ from platforms.linux.ssh import root_login_ssh_check
 from platforms.linux.updates import pending_updates_check
 from platforms.linux.auditd import auditd_status_check
 from platforms.linux.disk_encryption import root_filesystem_encryption_check
+from platforms.linux.privileged_groups import privileged_group_membership_check
 
 VERSION = "1.1.1"
 
@@ -179,17 +180,8 @@ def linux_password_aging():
 
 
 def linux_wheel_sudo_members():
-    rc_sudo, out_sudo, _ = run("getent group sudo")
-    rc_wheel, out_wheel, _ = run("getent group wheel")
-    lines = []
-    if rc_sudo == 0 and out_sudo.strip():
-        lines.append(out_sudo.strip())
-    if rc_wheel == 0 and out_wheel.strip():
-        lines.append(out_wheel.strip())
-    if lines:
-        members = [line.split(":")[-1] for line in lines if line]
-        return INFO, f"Privileged group membership: {'; '.join(members) if any(members) else 'none listed'}"
-    return MANUAL, "Could not enumerate sudo/wheel group membership."
+    """Enumerate sudo/wheel group membership through the platform module."""
+    return privileged_group_membership_check(run, info=INFO, manual=MANUAL)
 
 
 LINUX_CHECKS = [
