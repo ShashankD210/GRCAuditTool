@@ -23,6 +23,34 @@ class ReportEvidenceTraceabilityTests(unittest.TestCase):
                 self.assertTrue(check.benchmark.get("evidence_scope"))
                 self.assertTrue(check.benchmark.get("evidence_limitations"))
 
+    def test_windows_native_checks_declare_verified_evidence_provenance(self):
+        expected_controls = {"NET-01", "ENC-01", "EPP-01", "PATCH-01", "ACC-05", "ACC-03", "ACC-04"}
+        checks = {
+            check.control_id: check
+            for check in grc_audit.WINDOWS_CHECKS
+            if check.control_id in expected_controls
+        }
+        self.assertEqual(set(checks), expected_controls)
+        for control_id, check in checks.items():
+            with self.subTest(control_id=control_id):
+                self.assertTrue(check.benchmark.get("evidence_source"))
+                self.assertTrue(check.benchmark.get("evidence_method"))
+                self.assertTrue(check.benchmark.get("evidence_scope"))
+                self.assertTrue(check.benchmark.get("evidence_limitations"))
+
+    def test_windows_cis_policy_helpers_declare_scoped_provenance(self):
+        checks = (
+            grc_audit.WINDOWS_CIS_LEVEL1_ACCOUNT_POLICY_CHECKS
+            + grc_audit.WINDOWS_SERVER_2022_CIS_LEVEL1_CHECKS
+            + grc_audit.WINDOWS_SERVER_2022_CIS_LEVEL1_MEMBER_CHECKS
+        )
+        for check in checks:
+            with self.subTest(control_id=check.control_id):
+                self.assertTrue(check.benchmark.get("evidence_source"))
+                self.assertTrue(check.benchmark.get("evidence_method"))
+                self.assertTrue(check.benchmark.get("evidence_scope"))
+                self.assertTrue(check.benchmark.get("evidence_limitations"))
+
     def test_check_result_contains_timestamped_evidence_source(self):
         check = grc_audit.Check(
             "TRACE-01", "Traceable check", "Tests",
