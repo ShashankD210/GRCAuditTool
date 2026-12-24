@@ -34,6 +34,7 @@ from core.models import Check, FAIL, INFO, MANUAL, PASS, WARN
 from core.reporting import summarize_results
 from platforms.linux.ssh import root_login_ssh_check
 from platforms.linux.updates import pending_updates_check
+from platforms.linux.auditd import auditd_status_check
 
 VERSION = "1.1.1"
 
@@ -166,22 +167,15 @@ def linux_disk_encryption():
 
 
 def linux_auditd():
-    if which("auditctl"):
-        rc, out, _ = run("auditctl -s")
-        if rc != 0:
-            return MANUAL, "Could not query Linux Audit status; permissions or audit subsystem state may prevent verification."
-        normalized = out.replace("\n", " ")
-        if "enabled 1" in normalized:
-            return PASS, "Linux Audit Framework reports enabled. Rule coverage, forwarding, monitoring, and retention are not verified."
-        if "enabled 0" in normalized:
-            return WARN, "Linux Audit Framework reports disabled."
-        return MANUAL, "Linux Audit status output was not recognized; verify audit configuration manually."
-    rc, out, _ = run("systemctl is-active auditd")
-    if rc == 0 and out.strip() == "active":
-        return PASS, "auditd service is active. Rule coverage, forwarding, monitoring, and retention are not verified."
-    if rc == 3 or out.strip() in ("inactive", "failed"):
-        return FAIL, "auditd service is not active."
-    return MANUAL, "Could not determine auditd service status; verify manually."
+    """Check Linux Audit state through the platform-specific module."""
+    return auditd_status_check(
+        which,
+        run,
+        manual=MANUAL,
+        passed=PASS,
+        warn=WARN,
+        failed=FAIL,
+    )
 
 
 def linux_updates_pending():
