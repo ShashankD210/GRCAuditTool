@@ -31,6 +31,7 @@ import subprocess
 import sys
 from reports.html import render_html
 from core.models import Check, CONTROL_MAPPINGS, FAIL, INFO, MANUAL, PASS, WARN
+from core.reporting import summarize_results
 
 VERSION = "1.1.1"
 
@@ -1889,13 +1890,7 @@ def build_results():
     results = [c.run() for c in all_checks]
 
     # Keep benchmark recommendation results separate from the tool's heuristic score.
-    scored = [r for r in results if r["status"] in (PASS, WARN, FAIL) and not r.get("benchmark")]
-    passed = len([r for r in scored if r["status"] == PASS])
-    score = round(100 * passed / len(scored)) if scored else None
-    status_counts = {status: sum(1 for r in results if r["status"] == status)
-                     for status in (PASS, WARN, FAIL, INFO, MANUAL)}
-    non_benchmark_results = [r for r in results if not r.get("benchmark")]
-    coverage = round(100 * len(scored) / len(non_benchmark_results)) if non_benchmark_results else 0
+    score, status_counts, coverage = summarize_results(results)
 
     return {
         "tool": "GRC Audit Tool (Open Source)",
