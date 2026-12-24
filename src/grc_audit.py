@@ -45,6 +45,7 @@ from platforms.windows.updates import pending_windows_updates_check
 from platforms.macos.firewall import firewall_status_check as macos_firewall_status_check
 from platforms.macos.filevault import filevault_status_check as macos_filevault_status_check
 from platforms.macos.gatekeeper import gatekeeper_status_check
+from platforms.macos.launchd import launchd_service_disabled
 from platforms.macos.sip import sip_status_check
 from platforms.macos.updates import (
     macos_preference_bool,
@@ -781,18 +782,11 @@ def macos_cis_security_responses_enabled():
 
 
 def _macos_launchd_service_disabled(service_label, service_title):
-    rc, out, _ = run(["/bin/launchctl", "print-disabled", "system"])
-    if rc != 0 or not out.strip():
-        return MANUAL, f"Could not query launchd policy for {service_title}."
-    for line in out.splitlines():
-        normalized = line.strip().lower()
-        if service_label.lower() in normalized:
-            if "=> disabled" in normalized:
-                return PASS, f"{service_title} is disabled in the system launchd policy."
-            if "=> enabled" in normalized:
-                return FAIL, f"{service_title} is enabled in the system launchd policy."
-            return MANUAL, f"{service_title} launchd state was not recognized."
-    return MANUAL, f"{service_title} was not present in the launchd disabled-service list."
+    """Compatibility wrapper for the macOS launchd policy check."""
+    return launchd_service_disabled(
+        run, service_label, service_title,
+        passed=PASS, failed=FAIL, manual=MANUAL,
+    )
 
 
 def macos_cis_file_sharing_disabled():
