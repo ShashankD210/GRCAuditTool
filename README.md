@@ -1,135 +1,188 @@
-# GRC Audit Tool (Open Source)
+# GRC Audit Tool
 
-A free, cross-platform (Linux / Windows / macOS) command-line utility that runs
-a lightweight technical audit of the local machine with indicative CIS Controls v8.1 and NIST CSF 2.0 crosswalks, and produces a self-contained **HTML report** and a machine-readable **JSON report**.
+A free, local-first, cross-platform technical audit utility for **Linux, Windows, and macOS**. It collects read-only evidence from the host, evaluates supported security checks, and generates self-contained HTML and machine-readable JSON reports.
 
-- Local-first — no telemetry or report uploads. Package-update checks may contact configured OS update repositories; no audit report data is transmitted.
-- Pure Python standard library — reads status from native OS tools already on
-  the system (e.g. `ufw`/`firewalld`, `manage-bde`, `fdesetup`, `auditctl`,
-  Windows Defender via PowerShell, etc.).
-- Ships as a **single standalone executable per OS** — the person running the
-  audit does not need Python installed.
+The project provides indicative crosswalks to CIS Controls v8.1 and NIST Cybersecurity Framework (CSF) 2.0, plus explicitly scoped CIS Benchmark assessment coverage on supported platforms. These mappings are guidance for review—not a certification or a claim of complete framework compliance.
+
+## Highlights
+
+- **Cross-platform:** Linux, Windows, and macOS.
+- **Local-first:** no telemetry and no report uploads. Selected package-update checks may contact the operating system's configured update repositories.
+- **Read-only assessment:** checks inspect host state; they do not enable firewalls, change policies, or remediate findings.
+- **Two report formats:** self-contained HTML and machine-readable JSON; JSON-only mode is available.
+- **No third-party runtime dependencies:** the source uses Python's standard library and native operating-system utilities.
+- **Standalone builds:** GitHub Actions builds a platform-specific executable, so end users do not need Python installed.
 
 ## What it checks
 
-| Category | Linux | Windows | macOS |
+The exact checks depend on the operating system and the evidence available to the process.
+
+| Area | Linux | Windows | macOS |
 |---|---|---|---|
-| Network Security | Firewall (ufw/firewalld), common TCP ports on IPv4 loopback | Windows Firewall, common TCP ports on IPv4 loopback | Application Firewall, common TCP ports on IPv4 loopback |
-| Encryption | LUKS backing for the root filesystem (other volumes not assessed) | BitLocker on all enumerated fixed OS/data volumes | FileVault status |
-| Endpoint Protection | — | Windows Defender | Gatekeeper, SIP |
-| Logging & Auditing | auditd | — | — |
-| Patch Management | apt/dnf/yum pending updates | Recent hotfix history | Pending software updates |
-| Access Control | SSH root login, password aging, sudo/wheel members | Guest account, Administrators group, screen-lock | Guest account, screen-lock password |
-| System Information | OS/host identification, privilege level of the audit run | (same) | (same) |
+| Network security | UFW/firewalld status; common TCP ports on IPv4 loopback | Windows Firewall; common TCP ports on IPv4 loopback | Application Firewall; common TCP ports on IPv4 loopback |
+| Encryption | LUKS backing for the root filesystem | BitLocker on enumerated fixed OS/data volumes | FileVault status |
+| Endpoint protection | — | Windows Defender | Gatekeeper and System Integrity Protection (SIP) |
+| Logging and auditing | auditd | — | — |
+| Patch management | Pending updates via supported package managers (apt/dnf/yum) | Recent hotfix history | Pending software updates |
+| Access control | SSH root-login policy, password aging, sudo/wheel membership | Guest account, Administrators group, screen-lock settings | Guest account and screen-lock password |
+| System information | OS/host identification and audit privilege context | OS/host identification and audit privilege context | OS/host identification and audit privilege context |
 
-Each check returns one of: **PASS**, **WARN**, **FAIL** (scored), or **INFO** /
-**MANUAL** (contextual — not scored, because they need human judgement or
-could not be determined, e.g. due to missing permissions).
+A check can return:
 
-The report includes a heuristic technical check score (PASS divided by PASS + WARN + FAIL), a separate assessment-coverage percentage, status counts, framework crosswalk metadata, and full detail per control. The score is not a compliance percentage or certification.
+- **PASS** — the observed state meets the check's criterion.
+- **WARN** or **FAIL** — a scored finding requiring review.
+- **INFO** — contextual information, not included in the score.
+- **MANUAL** — evidence is unavailable or human validation is required; not included in the score.
 
-## Running from source
+The report's heuristic technical check score is:
 
-If you have Python 3.10+ installed, run the tool directly without building:
+`PASS / (PASS + WARN + FAIL)`
+
+INFO and MANUAL results are excluded. Assessment coverage is reported separately. Neither figure is a compliance percentage, certification, or substitute for a scoped audit.
+
+## Requirements
+
+- **Running from source:** Python 3.10 or newer.
+- **Building an executable:** Python 3.10 or newer on the target build operating system. PyInstaller does not cross-compile.
+- Some checks depend on native commands and permissions available on the host. Missing permissions or unavailable evidence should result in a MANUAL/unknown outcome rather than being interpreted as a passing control.
+
+## Quick start
+
+Clone the repository and run the audit:
 
 ```bash
+git clone https://github.com/ShashankD210/GRCAuditTool.git
+cd GRCAuditTool
 python3 src/grc_audit.py
 ```
 
-## Downloading a pre-built executable
+On Windows, use an installed Python 3.10+ interpreter:
 
-Platform-specific executables are built by GitHub Actions. For permanent downloads,
-use the **Releases** page and select the asset matching your operating system.
-Release assets are produced when a version tag (for example, `v1.1.1`) is pushed. The macOS release asset is a Developer ID-signed and notarized ZIP; the release workflow deliberately fails if signing/notarization credentials are not configured. Releases include a `SHA256SUMS` manifest, and each built executable is smoke-tested before publication.
+```powershell
+py -3 src/grc_audit.py
+```
 
-The earlier `GRCAuditTool` release entry currently has no binary assets; use a future versioned release with verified assets rather than that legacy entry.
+### Command-line options
 
-For a development build, open the latest successful
-[CI workflow run](https://github.com/ShashankD210/GRCAuditTool/actions/workflows/ci.yml)
-and download the platform-specific artifact. CI artifacts are retained for 14 days.
+```text
+usage: grc_audit.py [-h] [--out DIR] [--json-only]
 
-## CIS Benchmark assessment scope
+Run a read-only local GRC technical audit and write reports.
 
-Windows 11 and Windows Server 2022 have separate benchmark mappings. The Windows Server 2022 assessment selects the Level 1 Member Server or Domain Controller profile based on the detected domain role; standalone servers are not assessed against the domain-joined benchmark. Current implemented coverage and limitations are documented in [CIS Windows Server 2022 Level 1](docs/CIS-WINDOWS-SERVER-2022-LEVEL1.md). This is partial recommendation coverage, not a CIS compliance claim.
+options:
+  -h, --help     show this help message and exit
+  --out DIR      directory for generated reports (default: current directory)
+  --json-only    write JSON only; do not generate an HTML report
+```
 
-## CIS Apple macOS Level 1 (partial implementation)
-
-The macOS assessor targets CIS Apple macOS 26 Tahoe Benchmark v2.0.0 Level 1. It currently represents **53 of the benchmark's estimated 93 Level 1 items**: 29 automated checks and 24 explicit manual assessments. Automated checks are read-only and return MANUAL when reliable evidence is unavailable. The remaining benchmark items are not assessed. This is partial recommendation coverage, not a CIS compliance claim.
-
-See [CIS Apple macOS Level 1](docs/CIS-APPLE-MACOS-LEVEL1.md) for the exact recommendation IDs, evidence sources, limitations, and unassessed scope. See [macOS MDM evidence boundaries](docs/MACOS-MDM-EVIDENCE.md) for effective-configuration validation requirements.
-
-## Deployment and distribution
-
-See the [deployment and distribution guide](docs/DEPLOYMENT.md) for CI artifacts, versioned releases, signature/checksum verification, and endpoint rollout guidance.
-
-## Building the executable yourself
-
-PyInstaller cannot cross-compile — **you must build on the target OS**. Three
-build scripts are provided, each installing PyInstaller and producing a
-single-file executable in `dist/<os>/`:
+Examples:
 
 ```bash
-# On Linux
+# Write HTML and JSON reports to ./audit-output
+python3 src/grc_audit.py --out ./audit-output
+
+# Write only the JSON report
+python3 src/grc_audit.py --out ./audit-output --json-only
+```
+
+The output directory is created when it does not exist. Unknown options and missing option values are rejected with a command-line error. Reports are written as UTF-8; JSON preserves Unicode characters.
+
+Generated files use timestamped names:
+
+- `grc_audit_report_YYYYMMDD_HHMMSS.json`
+- `grc_audit_report_YYYYMMDD_HHMMSS.html` (unless `--json-only` is selected)
+
+Avoid running multiple audits into the same directory within the same second if preserving every report is important, as filenames have one-second timestamp precision.
+
+## Framework and benchmark scope
+
+### Indicative framework crosswalks
+
+The tool includes indicative mappings to CIS Controls v8.1 and NIST CSF 2.0. Mapping status, rationale, and evidence limitations are included in the reports. These crosswalks are not official certification mappings and do not establish implementation or conformance.
+
+See [Framework Crosswalk Methodology](docs/FRAMEWORK-MAPPINGS.md) for the control-level rationale and limitations.
+
+### CIS Benchmarks
+
+Benchmark assessment is deliberately profile- and version-specific. Only the recommendations implemented by the project are assessed; unimplemented recommendations must not be treated as passing.
+
+- **Windows 11:** edition-aware benchmark selection with explicit handling for unsupported or unknown editions.
+- **Windows Server 2022:** separate Level 1 Member Server and Domain Controller profiles selected using detected domain-role evidence. Standalone servers are not assessed against a domain-joined benchmark.
+- **macOS:** CIS Apple macOS 26 Tahoe Benchmark v2.0.0 Level 1 partial implementation, currently representing an estimated 53 of 93 Level 1 items (29 automated checks and 24 manual assessments).
+
+For scope, recommendation IDs, evidence sources, and limitations, see:
+- [CIS Windows Server 2022 Level 1](docs/CIS-WINDOWS-SERVER-2022-LEVEL1.md)
+- [CIS Apple macOS Level 1](docs/CIS-APPLE-MACOS-LEVEL1.md)
+- [macOS MDM evidence boundaries](docs/MACOS-MDM-EVIDENCE.md)
+
+## Download a pre-built executable
+
+Platform-specific executables are built by GitHub Actions. For permanent downloads, use the repository's [Releases](https://github.com/ShashankD210/GRCAuditTool/releases) page and choose the asset matching your operating system.
+
+Release assets are produced when a version tag (for example, `v1.1.1`) is pushed. The macOS release asset is a Developer ID-signed and notarized ZIP; the release workflow intentionally fails if signing/notarization credentials are not configured. Releases include a `SHA256SUMS` manifest, and each executable is smoke-tested before publication.
+
+The earlier `GRCAuditTool` release entry has no binary assets. Use a future versioned release with verified assets rather than assuming that legacy entry contains a download.
+
+For development builds, open the latest successful [CI workflow run](https://github.com/ShashankD210/GRCAuditTool/actions/workflows/ci.yml) and download the platform-specific artifact. CI artifacts are retained for 14 days.
+
+## Build locally
+
+Build on the operating system for which you want an executable:
+
+```bash
+# Linux
 ./build_linux.sh
 
-# On macOS
+# macOS
 ./build_macos.sh
 ```
 
+On Windows, run:
+
 ```bat
-:: On Windows (double-click, or run from cmd/PowerShell)
 build_windows.bat
 ```
 
-Requirements to build: Python 3.10+ on the build machine only (not needed to
-*run* the resulting executable). A locally built macOS binary is unsigned; only the
-release workflow signs and notarizes the public macOS ZIP.
+Build outputs are placed under `dist/<os>/`. Locally built macOS binaries are unsigned; only the configured release workflow signs and notarizes the public macOS ZIP.
 
-## Safety and audit limitations
+## Development and tests
 
-The tool is read-only: it inspects system state and writes reports, but does not enable
-firewalls, start services, or otherwise change host configuration. Review findings
-before making changes manually. Running with elevated privileges can improve the
-coverage of some checks, but should be done only when appropriate.
-
-The heuristic technical check score is a lightweight indicator, not a compliance percentage or certification. INFO and
-MANUAL results are excluded from the score; WARN and FAIL results are included.
-Some platform checks are best-effort and must be validated against your actual policy and benchmark version. The CIS Controls v8.1 and NIST CSF 2.0 references are indicative crosswalks only, not official certification mappings, a full CIS Benchmark mapping, or evidence of framework conformance. See [Framework Crosswalk Methodology](docs/FRAMEWORK-MAPPINGS.md) for the control-by-control rationale and evidence limitations. Reports label crosswalks as conditional, partial, indicative, or unmapped where appropriate; review the evidence limitation and select the correct asset profile before relying on a reference. Exact CIS Benchmark references require a selected operating-system benchmark, version, profile, and verified test procedure.
-
-The common-port check probes IPv4 loopback only; it is not a full listener inventory or network scan and does not verify services bound only to other interfaces or IPv6.
-
-Generated HTML/JSON reports can contain hostnames and system configuration details.
-Keep them out of public repositories and share them only with authorized recipients.
-
-See the [Release Readiness Checklist](docs/RELEASE-CHECKLIST.md) before creating a version tag.
-
-## Tests and continuous integration
-
-Run the unit tests with:
+The application has no third-party runtime dependencies. Development quality tools are pinned in `requirements-dev.txt`.
 
 ```bash
+python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests -v
+ruff check src tests
+bandit -r src -ll -c .bandit
 ```
 
-GitHub Actions runs the test suite on Linux, Windows, and macOS with Python 3.10 and
-3.13, and builds a platform-specific executable for each operating system. Release builds
-run the same test matrix first. macOS release publication additionally requires the
-following repository Actions secrets: `MACOS_DEVELOPER_ID_CERTIFICATE_P12_BASE64`,
-`MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD`, `MACOS_DEVELOPER_ID_APPLICATION`,
-`MACOS_KEYCHAIN_PASSWORD`, `MACOS_NOTARY_APPLE_ID`, `MACOS_NOTARY_APP_PASSWORD`, and
-`MACOS_NOTARY_TEAM_ID`. These secrets must belong to the project owner and must never
-be committed to the repository. CI artifacts are available for 14 days.
+CI runs tests on Ubuntu, Windows, and macOS with Python 3.10 and 3.13. It also runs linting, Bandit security scanning, a Windows Server profile-safety smoke test, and platform-specific executable builds and smoke tests.
 
-## Source
+## Security and privacy considerations
 
-The full source is in `src/grc_audit.py` — a single, readable file with no
-third-party dependencies. Feel free to extend the `LINUX_CHECKS`,
-`WINDOWS_CHECKS`, and `MACOS_CHECKS` lists with additional controls specific
-to your compliance framework (e.g. CIS, NIST 800-53, ISO 27001 Annex A).
+- The tool is designed to inspect local system state and write reports; it does not automatically remediate findings.
+- Running with elevated privileges can improve evidence coverage, but use elevated permissions only when appropriate and authorized.
+- The common-port check probes **IPv4 loopback only**. It is not a network scan or a complete listener inventory and does not verify services bound only to other interfaces or IPv6.
+- Package-update checks may contact configured OS update repositories. Audit reports themselves are not uploaded.
+- HTML and JSON reports can contain hostnames and security configuration details. Store them securely, do not commit them to public repositories, and share them only with authorized recipients.
+- Validate results against the actual asset role, organizational policy, and applicable benchmark version. A MANUAL result is not a pass.
 
-## Disclaimer
+For deployment, distribution, and signing guidance, see the [deployment guide](docs/DEPLOYMENT.md). Before publishing a version, review the [Release Readiness Checklist](docs/RELEASE-CHECKLIST.md).
 
-This tool provides a lightweight technical indicator, not a certified audit.
-It is intended to support — not replace — a full compliance assessment
-against your chosen framework, ideally performed or reviewed by a qualified
-auditor.
+## Contributing
+
+Issues and pull requests are welcome. When proposing a new check:
+
+1. Keep evidence collection read-only and avoid shell execution.
+2. Treat missing, ambiguous, or inaccessible evidence as MANUAL/unknown—not PASS.
+3. Document the operating-system scope, evidence source, and limitations.
+4. Add regression tests, including failure and unavailable-evidence cases.
+5. Keep framework mappings traceable to a rationale and avoid overstating compliance coverage.
+
+The primary audit implementation currently lives in `src/grc_audit.py`. The platform check collections are organized as `LINUX_CHECKS`, `WINDOWS_CHECKS`, and `MACOS_CHECKS`.
+
+## License and disclaimer
+
+This project is licensed under the [Apache License 2.0](LICENSE).
+
+This tool provides a lightweight technical indicator to support security and GRC work. It is not a certified audit, legal opinion, or guarantee of security. It does not replace a full assessment performed or reviewed by a qualified auditor using the authoritative framework and benchmark materials.
