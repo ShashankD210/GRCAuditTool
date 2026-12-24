@@ -30,7 +30,7 @@ A `.github/CODEOWNERS` file is added in this change to route review of workflow,
 
 ## Code and secret scanning
 
-- [ ] Confirm CodeQL analysis for Python and GitHub Actions is enabled and required for pull requests.
+- [ ] Confirm the committed CodeQL workflow completes successfully for Python and GitHub Actions, then require its status checks in the main-branch ruleset.
 - [ ] In **Settings → Code security and analysis**, enable the dependency graph, Dependabot alerts, and Dependabot security updates where available.
 - [ ] Enable secret scanning and push protection where available for this repository/plan.
 - [ ] Review alerts and rotate any credential that may have been committed; removing a secret from the current tree does not revoke it.
