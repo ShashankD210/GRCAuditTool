@@ -851,6 +851,9 @@ def _macos_cis_level1_check(recommendation_id, title, func, evidence_source):
             "profile": "Level 1",
             "recommendation_id": recommendation_id,
             "evidence_source": evidence_source,
+            "evidence_method": "Read-only command or preference inspection, or explicit manual review as identified by the evidence source",
+            "evidence_scope": "The single CIS recommendation setting or service state identified by this check; no broader host or fleet assessment is implied",
+            "evidence_limitations": "Does not independently establish effective MDM/DDM policy precedence, configuration-profile assignment, remote controls, or organization-wide CIS compliance; manual-review sources require retained reviewer evidence.",
         },
     )
 
