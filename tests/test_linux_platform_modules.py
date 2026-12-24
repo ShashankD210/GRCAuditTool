@@ -4,11 +4,12 @@ import unittest
 from unittest.mock import Mock
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
-from core.models import FAIL, MANUAL, PASS, WARN
+from core.models import FAIL, INFO, MANUAL, PASS, WARN
 from platforms.linux.updates import pending_updates_check
 from platforms.linux.auditd import auditd_status_check
 from platforms.linux.disk_encryption import root_filesystem_encryption_check
 from platforms.linux.firewall import firewall_status_check
+from platforms.linux.password_aging import password_aging_policy_check
 
 
 class LinuxPendingUpdateModuleTests(unittest.TestCase):
@@ -188,4 +189,27 @@ class LinuxFirewallModuleTests(unittest.TestCase):
 
     def test_iptables_rules_or_unavailable_is_manual(self):
         _, result = self.check(set(), (127, "", "iptables missing"))
+        self.assertEqual(result[0], MANUAL)
+
+
+class LinuxPasswordAgingModuleTests(unittest.TestCase):
+    def check(self, result):
+        run = Mock(return_value=result)
+        outcome = password_aging_policy_check(run, info=INFO, manual=MANUAL)
+        return run, outcome
+
+    def test_reads_password_aging_defaults(self):
+        run, result = self.check((0, "PASS_MAX_DAYS 90\\nPASS_MIN_DAYS 1\\n", ""))
+        self.assertEqual(result[0], INFO)
+        self.assertIn("PASS_MAX_DAYS", result[1])
+        run.assert_called_once_with(
+            "grep -E '^(PASS_MAX_DAYS|PASS_MIN_DAYS)' /etc/login.defs"
+        )
+
+    def test_missing_or_unreadable_policy_is_manual(self):
+        _, result = self.check((2, "", "permission denied"))
+        self.assertEqual(result[0], MANUAL)
+
+    def test_empty_policy_output_is_manual(self):
+        _, result = self.check((0, "", ""))
         self.assertEqual(result[0], MANUAL)
