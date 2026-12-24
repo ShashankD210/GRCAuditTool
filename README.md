@@ -108,7 +108,8 @@ Benchmark assessment is deliberately profile- and version-specific. Only the rec
 
 - **Windows 11:** edition-aware benchmark selection with explicit handling for unsupported or unknown editions.
 - **Windows Server 2022:** separate Level 1 Member Server and Domain Controller profiles selected using detected domain-role evidence. Standalone servers are not assessed against a domain-joined benchmark.
-- **macOS:** CIS Apple macOS 26 Tahoe Benchmark v2.0.0 Level 1 partial implementation, currently representing an estimated 53 of 93 Level 1 items (29 automated checks and 24 manual assessments).
+- **macOS 26 Tahoe:** CIS Apple macOS 26 Tahoe Benchmark v2.0.0 Level 1 partial implementation, currently representing an estimated 53 of 93 Level 1 items (29 automated checks and 24 manual assessments).
+- **macOS 27 Golden Gate:** the tool recognizes the separate CIS Apple macOS 27 Golden Gate Benchmark v1.0.0 Level 1 profile, but no recommendation checks are implemented yet. Its assessed coverage is **0 of 92** recommendations; results must be treated as unassessed/manual, not as passing controls.
 
 For scope, recommendation IDs, evidence sources, and limitations, see:
 - [CIS Windows Server 2022 Level 1](docs/CIS-WINDOWS-SERVER-2022-LEVEL1.md)
