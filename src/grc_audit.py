@@ -46,6 +46,11 @@ from platforms.macos.firewall import firewall_status_check as macos_firewall_sta
 from platforms.macos.filevault import filevault_status_check as macos_filevault_status_check
 from platforms.macos.gatekeeper import gatekeeper_status_check
 from platforms.macos.sip import sip_status_check
+from platforms.macos.updates import (
+    macos_preference_bool,
+    security_response_preferences_check,
+    software_updates_installed,
+)
 
 VERSION = "1.1.1"
 
@@ -740,29 +745,15 @@ def macos_sip():
 
 
 def _macos_preference_bool(domain_path, key):
-    """Read a system-wide macOS preference without changing its value."""
-    rc, out, _ = run(["/usr/bin/defaults", "read", domain_path, key])
-    if rc != 0:
-        return MANUAL, f"Could not read {key} from {domain_path}; managed or DDM policy may require manual review."
-    value = out.strip().lower()
-    if value in ("1", "true", "yes"):
-        return PASS, f"{key} is enabled in {domain_path}."
-    if value in ("0", "false", "no"):
-        return FAIL, f"{key} is disabled in {domain_path}."
-    return MANUAL, f"{key} in {domain_path} returned an unrecognized value."
+    """Compatibility wrapper for the macOS preference reader."""
+    return macos_preference_bool(
+        run, domain_path, key, passed=PASS, failed=FAIL, manual=MANUAL
+    )
 
 
 def macos_cis_software_updates_installed():
     """CIS 1.1: report whether Apple currently offers pending software updates."""
-    rc, out, err = run(["/usr/sbin/softwareupdate", "-l"], timeout=45)
-    evidence = (out + "\n" + err).lower()
-    if rc != 0:
-        return MANUAL, "Could not query Apple's Software Update service; check network access and permissions."
-    if "no new software available" in evidence or "no updates are available" in evidence:
-        return PASS, "No Apple-provided software updates are currently pending."
-    if "software update found the following new or updated software" in evidence or "label:" in evidence:
-        return FAIL, "Apple-provided software updates are available and should be installed under the organization's patch policy."
-    return MANUAL, "Software Update returned output that could not be safely classified."
+    return software_updates_installed(run, passed=PASS, failed=FAIL, manual=MANUAL)
 
 
 def macos_cis_automatic_download_enabled():
@@ -784,17 +775,9 @@ def macos_cis_app_updates_enabled():
 
 
 def macos_cis_security_responses_enabled():
-    first_status, first_detail = _macos_preference_bool(
-        "/Library/Preferences/com.apple.SoftwareUpdate", "ConfigDataInstall"
+    return security_response_preferences_check(
+        _macos_preference_bool, passed=PASS, failed=FAIL, manual=MANUAL
     )
-    second_status, second_detail = _macos_preference_bool(
-        "/Library/Preferences/com.apple.SoftwareUpdate", "CriticalUpdateInstall"
-    )
-    if FAIL in (first_status, second_status):
-        return FAIL, f"Security response preferences must both be enabled. {first_detail} {second_detail}"
-    if first_status == PASS and second_status == PASS:
-        return PASS, "ConfigDataInstall and CriticalUpdateInstall are both enabled."
-    return MANUAL, f"Could not verify both security response preferences. {first_detail} {second_detail}"
 
 
 def _macos_launchd_service_disabled(service_label, service_title):
