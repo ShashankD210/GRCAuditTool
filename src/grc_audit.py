@@ -39,6 +39,7 @@ from platforms.linux.disk_encryption import root_filesystem_encryption_check
 from platforms.linux.firewall import firewall_status_check
 from platforms.linux.password_aging import password_aging_policy_check
 from platforms.linux.privileged_groups import privileged_group_membership_check
+from platforms.windows.firewall import windows_firewall_status_check
 
 VERSION = "1.1.1"
 
@@ -205,14 +206,8 @@ def _powershell(cmd, timeout=12):
 
 
 def windows_firewall():
-    rc, out, _ = run("netsh advfirewall show allprofiles state")
-    if rc == 0 and out:
-        off = [line for line in out.splitlines() if "State" in line and "OFF" in line.upper()]
-        if off:
-            return FAIL, "One or more Windows Firewall profiles are OFF."
-        if "ON" in out.upper():
-            return PASS, "All Windows Firewall profiles report ON."
-    return MANUAL, "Could not determine Windows Firewall status."
+    """Inspect Windows Firewall profiles through the platform module."""
+    return windows_firewall_status_check(run, passed=PASS, failed=FAIL, manual=MANUAL)
 
 
 def windows_bitlocker():
