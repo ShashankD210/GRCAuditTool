@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 import unittest
@@ -5,7 +6,7 @@ from unittest.mock import Mock
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
 
-from core.models import FAIL, INFO, MANUAL, PASS
+from core.models import FAIL, INFO, MANUAL, PASS, WARN
 from platforms.windows.firewall import windows_firewall_status_check
 from platforms.windows.defender import windows_defender_status_check
 from platforms.windows.updates import pending_windows_updates_check
@@ -96,11 +97,10 @@ class WindowsDefenderModuleTests(unittest.TestCase):
 
 class WindowsUpdatesModuleTests(unittest.TestCase):
     def check(self, payload, rc=0, output=None):
-        import json
         response = output if output is not None else json.dumps(payload)
         powershell = Mock(return_value=(rc, response, ""))
         result = pending_windows_updates_check(
-            powershell, passed=PASS, warning="WARN", manual=MANUAL
+            powershell, passed=PASS, warning=WARN, manual=MANUAL
         )
         powershell.assert_called_once()
         self.assertEqual(powershell.call_args.kwargs, {"timeout": 60})
@@ -113,7 +113,7 @@ class WindowsUpdatesModuleTests(unittest.TestCase):
 
     def test_pending_updates_warn_and_include_sample_titles(self):
         result = self.check({"result_code": 2, "count": 2, "titles": ["Security update", "Cumulative update"]})
-        self.assertEqual(result[0], "WARN")
+        self.assertEqual(result[0], WARN)
         self.assertIn("2 applicable update(s)", result[1])
         self.assertIn("Security update", result[1])
 
