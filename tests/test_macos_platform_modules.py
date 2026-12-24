@@ -134,6 +134,17 @@ class MacOSSIPModuleTests(unittest.TestCase):
     def test_disabled_sip_fails(self):
         self.assertEqual(sip_status_check(lambda command: (0, "System Integrity Protection status: disabled.", ""), passed="PASS", failed="FAIL", manual="MANUAL")[0], "FAIL")
 
+    def test_legacy_sentence_output_remains_supported(self):
+        for output, expected in (
+            ("System Integrity Protection is enabled.", "PASS"),
+            ("System Integrity Protection is disabled.", "FAIL"),
+        ):
+            with self.subTest(output=output):
+                self.assertEqual(
+                    sip_status_check(lambda _command, value=output: (0, value, ""), passed="PASS", failed="FAIL", manual="MANUAL")[0],
+                    expected,
+                )
+
     def test_failure_empty_and_unknown_are_manual(self):
         for response in ((1, "", "error"), (0, "", ""), (0, "unknown", "")):
             with self.subTest(response=response):
