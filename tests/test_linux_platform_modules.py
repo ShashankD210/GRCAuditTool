@@ -7,6 +7,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 from core.models import MANUAL, PASS, WARN
 from platforms.linux.updates import pending_updates_check
 from platforms.linux.auditd import auditd_status_check
+from platforms.linux.disk_encryption import root_filesystem_encryption_check
 
 
 class LinuxPendingUpdateModuleTests(unittest.TestCase):
@@ -96,4 +97,50 @@ class LinuxAuditdModuleTests(unittest.TestCase):
 
     def test_unknown_service_state_is_manual(self):
         _, _, result = self.check(set(), (4, "unknown", ""))
+        self.assertEqual(result[0], MANUAL)
+
+
+class LinuxDiskEncryptionModuleTests(unittest.TestCase):
+    def check(self, results):
+        run = Mock(side_effect=results)
+        result = root_filesystem_encryption_check(
+            run, manual=MANUAL, passed=PASS, warn=WARN
+        )
+        return run, result
+
+    def test_luks_ancestor_passes_and_limits_scope(self):
+        _, result = self.check([
+            (0, "/dev/mapper/cryptroot", ""),
+            (0, '{"blockdevices":[{"name":"cryptroot","fstype":"ext4","children":[{"name":"nvme0n1p3","fstype":"crypto_LUKS"}]}]}', ""),
+        ])
+        self.assertEqual(result[0], PASS)
+        self.assertIn("Other data volumes are not assessed", result[1])
+
+    def test_missing_luks_ancestor_warns(self):
+        _, result = self.check([
+            (0, "/dev/nvme0n1p2", ""),
+            (0, '{"blockdevices":[{"name":"nvme0n1p2","fstype":"ext4"}]}', ""),
+        ])
+        self.assertEqual(result[0], WARN)
+
+    def test_root_source_query_failure_is_manual(self):
+        _, result = self.check([(1, "", "findmnt unavailable")])
+        self.assertEqual(result[0], MANUAL)
+
+    def test_non_device_root_source_is_manual(self):
+        _, result = self.check([(0, "overlay", "")])
+        self.assertEqual(result[0], MANUAL)
+
+    def test_lsblk_query_failure_is_manual(self):
+        _, result = self.check([
+            (0, "/dev/nvme0n1p2", ""),
+            (1, "", "lsblk unavailable"),
+        ])
+        self.assertEqual(result[0], MANUAL)
+
+    def test_malformed_lsblk_json_is_manual(self):
+        _, result = self.check([
+            (0, "/dev/nvme0n1p2", ""),
+            (0, "{not-json", ""),
+        ])
         self.assertEqual(result[0], MANUAL)
