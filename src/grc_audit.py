@@ -18,6 +18,7 @@ When packaged with PyInstaller, this becomes a standalone executable that
 requires no Python installation on the target machine.
 """
 
+import argparse
 import datetime
 import functools
 import html
@@ -2016,30 +2017,40 @@ def print_banner(report):
     print()
 
 
-def main():
-    out_dir = os.getcwd()
-    json_only = False
-    args = sys.argv[1:]
-    for i, a in enumerate(args):
-        if a == "--out" and i + 1 < len(args):
-            out_dir = args[i + 1]
-        if a == "--json-only":
-            json_only = True
+def main(argv=None):
+    """Run the audit CLI with an injectable argument list for testing."""
+    parser = argparse.ArgumentParser(
+        description="Run a read-only local GRC technical audit and write reports."
+    )
+    parser.add_argument(
+        "--out", metavar="DIR", default=os.getcwd(),
+        help="directory for generated reports (default: current directory)",
+    )
+    parser.add_argument(
+        "--json-only", action="store_true",
+        help="write JSON only; do not generate an HTML report",
+    )
+    args = parser.parse_args(argv)
+
+    out_dir = args.out
+    try:
+        os.makedirs(out_dir, exist_ok=True)
+    except OSError as exc:
+        parser.exit(2, f"error: cannot create output directory {out_dir!r}: {exc}\n")
 
     report = build_results()
     print_banner(report)
 
-    os.makedirs(out_dir, exist_ok=True)
-
     ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
     json_path = os.path.join(out_dir, f"grc_audit_report_{ts}.json")
-    with open(json_path, "w") as f:
-        json.dump(report, f, indent=2)
+    with open(json_path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(report, f, indent=2, ensure_ascii=False)
+        f.write("\n")
     print(f"[+] JSON report written: {json_path}")
 
-    if not json_only:
+    if not args.json_only:
         html_path = os.path.join(out_dir, f"grc_audit_report_{ts}.html")
-        with open(html_path, "w") as f:
+        with open(html_path, "w", encoding="utf-8", newline="\n") as f:
             f.write(render_html(report))
         print(f"[+] HTML report written: {html_path}")
 
@@ -2048,11 +2059,10 @@ def main():
     for r in report["results"]:
         print(f"    [{r['status']:6}] {r['control_id']:9} {r['title']}")
 
-
     if getattr(sys, "frozen", False) and sys.stdin is not None and sys.stdin.isatty():
         try:
             input("\nPress Enter to exit...")
-        except Exception:
+        except (EOFError, KeyboardInterrupt):
             pass
 
 
